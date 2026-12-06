@@ -7714,7 +7714,7 @@ window.mzArt = function(html){
     strip(d.pomoLog); strip(d.readLog);
     let h = dh0(d, "backup");
     h = h.replace('<meta name="pjfmy-kind" content="backup">', '<meta name="pjfmy-kind" content="backup"><meta name="pjfmy-device" content="phone">');
-    download("pjfmy-phone.html", pack ? addPack(h, pack) : h, "text/html");
+    download("pjfmy_phone.html", pack ? addPack(h, pack) : h, "text/html");
   };
   const wt0 = writeToFile;
   writeToFile = async function () { await buildPack(); return wt0.apply(this, arguments); };
@@ -9040,11 +9040,9 @@ html:not(#g) body p.tr-empty{border-top:1px solid var(--line);width:100%;max-wid
 @media(max-width:560px){html:not(#g) body .tr-box{padding:18px 16px}html:not(#g) body .tr-row .tr-btn:not(.round){padding:0 13px}.tr-right{margin-left:0;width:100%;justify-content:flex-end}}
 /* the small "Moved to Trash . Undo" message */
 #pjUndo{position:fixed;left:0;right:0;bottom:96px;z-index:100001;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
-.tr-toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:min(520px,100%);box-sizing:border-box;padding:12px 12px 12px 18px;border-radius:999px;background:var(--ink);color:var(--paper);box-shadow:0 12px 34px rgba(0,0,0,.35);font:600 .9rem var(--head);animation:trin .22s ease-out}
-.tr-toast span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-html:not(#g) body .tr-toast button{flex:none;border:0;background:transparent;box-shadow:none;color:inherit;font:800 .9rem var(--head);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 8px;margin:0;border-radius:999px}
+.tr-toast{pointer-events:auto;display:flex;gap:12px;align-items:center;padding:10px 14px 10px 20px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 .9rem var(--head);max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box}
+.tr-toast span{min-width:0}
 @keyframes trin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.tr-toast{animation:none}}
 </style>
 <style id="pj-history-css">
 /* ===== HISTORY: Sessions in one rounded glass card, a small glass remove button on each row ===== */
@@ -9080,8 +9078,8 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
     let box = document.getElementById("pjUndo");
     if (!box) { box = document.createElement("div"); box.id = "pjUndo"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
     const t = document.createElement("div"); t.className = "tr-toast";
-    t.innerHTML = (icon || ICON) + "<span>" + esc(text) + "</span>" + (undo ? '<button type="button">Undo</button>' : "");
-    let timer = 0; const close = () => t.remove(), arm = () => { timer = setTimeout(close, 8000); };
+    t.innerHTML = "<span>" + esc(text) + "</span>" + (undo ? '<button type="button" class="btn small">Undo</button>' : "");
+    let timer = 0; const close = () => t.remove(), arm = () => { timer = setTimeout(close, 7000); };
     t.onmouseenter = () => clearTimeout(timer); t.onmouseleave = arm;
     if (undo) t.querySelector("button").onclick = () => { clearTimeout(timer); close(); undo(); };
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove(); arm();
@@ -9658,7 +9656,7 @@ html[data-theme=light]:not(#g) body .stconn .acts .btn.stphone.stfromphone{backg
 }
 </style>
 <script>
-/* ===== Export to phone and Import from phone. pjfmy-phone.html can do everything except Create.
+/* ===== Export to phone and Import from phone. pjfmy_phone.html can do everything except Create.
    Trashed PDFs are left out, trashed notes stay in. ===== */
 (function () {
   "use strict";
@@ -9677,7 +9675,7 @@ html[data-theme=light]:not(#g) body .stconn .acts .btn.stphone.stfromphone{backg
         if (b.disabled) return; b.disabled = true; const t = b.querySelector("span"), was = t.textContent; t.textContent = "Making the file…";
         try {
           await window.pjPhoneCopy();
-          if (window.pjTrash && window.pjTrash.undoToast) window.pjTrash.undoToast("Downloaded pjfmy-phone.html.", null, ICON.replace("<svg ", '<svg class="tr-ic" ')); else alert("Downloaded pjfmy-phone.html.");
+          if (window.pjTrash && window.pjTrash.undoToast) window.pjTrash.undoToast("Downloaded pjfmy_phone.html.", null, ICON.replace("<svg ", '<svg class="tr-ic" ')); else alert("Downloaded pjfmy_phone.html.");
         } catch (x) { alert("Could not make the phone file. " + (x && x.message || "")); }
         t.textContent = was; b.disabled = false;
       };
