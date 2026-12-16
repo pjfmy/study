@@ -2296,7 +2296,10 @@ function go(p){
   if (cur === "chapters" && p !== "chapters" && !(layout.split && (p === layout.a || p === layout.b)) && !leaveOk()) return;
   if (layout.split) { if (p === layout.a) active = "a"; else if (p === layout.b) active = "b"; else layout[active] = p; }
   else layout.a = p;
-  page = p; renderLayout(); window.scrollTo(0, 0);
+  const from = page; if (from === "home" && p !== "home") window.__hRet = { y: window.scrollY, f: hFolder };
+  page = p; renderLayout();
+  const hr = window.__hRet;
+  if (p === "home" && from !== "home" && hr && hr.f === hFolder) window.scrollTo({ top: hr.y, left: 0, behavior: "instant" }); else window.scrollTo(0, 0);
 }
 function goOther(p){
   if (!layout.split || p === layout[active]) return go(p);
@@ -3024,9 +3027,10 @@ html:not(#g) body #docReader .pd-top .cb-search{flex:1 1 220px;min-width:120px}
 #docReader .pd-z{min-width:44px;text-align:center}
 #docReader .pd-of,#docReader .pd-z{white-space:nowrap}
 @media(max-width:760px){#docReader .pd-zoom,#docReader .pd-of{display:none}#docReader .pd-top{flex-wrap:wrap;gap:6px}#docReader .pd-top .cb-search{order:-1;flex:1 1 100%}#docReader .pd-ctl input{width:44px}}
-#docReader .pd-body{flex:1;min-height:0;overflow:auto;position:relative;padding:calc(var(--pdt,64px) - 22px) 0 90px;background:rgba(128,128,128,.16);outline:0}
+#docReader .pd-body{flex:1;min-height:0;overflow:auto;position:relative;touch-action:pan-x pan-y;padding:calc(var(--pdt,64px) - 22px) 0 90px;background:rgba(128,128,128,.16);outline:0}
 #docReader .pd-pg{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35)}
 #docReader .pd-pg canvas{display:block}
+#docReader.pd-zooming .textLayer,#docReader.pd-zooming .pd-hl{visibility:hidden}
 #docReader .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:1}
 #docReader .textLayer span,#docReader .textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
 #docReader .textLayer span{font-size:calc(var(--total-scale-factor,1) * var(--font-height,10px));transform:scaleX(var(--scale-x,1))}
@@ -3088,7 +3092,7 @@ async function readBook(id){
   
   const p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 });
   const dims = new Array(N); dims[0] = [v1.width, v1.height];
-  let factor = Math.min(1, Math.max(0.4, ((body.clientWidth || v1.width + 48) - 48) / v1.width)), scale = 1, gen = 0, cur = 0, dead = false, saveT = 0, tocP = [], tR = 0, tL = 0;
+  let factor = Math.min(1, Math.max(0.4, ((body.clientWidth || v1.width + 48) - 48) / v1.width)), scale = 1, gen = 0, cur = 0, dead = false, zoomLive = false, saveT = 0, tocP = [], tR = 0, tL = 0;
   const pgs = [];
   for (let i = 0; i < N; i++) { const el = document.createElement("div"); el.className = "pd-pg"; el.dataset.i = i; body.appendChild(el); pgs.push({ el, done: -1 }); }
   const layout = () => {
@@ -3098,12 +3102,12 @@ async function readBook(id){
   };
   const unrender = i => { const p = pgs[i]; if (p.done !== -1) { p.done = -1; p.el.replaceChildren(); } };
   async function render(i){
-    const p = pgs[i], g = gen; if (p.done === g) return; p.done = g;
+    const p = pgs[i], g = gen; if (p.done === g || zoomLive) return; p.done = g;
     try {
       const page = await pdf.getPage(i + 1); if (dead || g !== gen || p.done !== g) return;
-      const vc = page.getViewport({ scale }), dpr = Math.min(window.devicePixelRatio || 1, 2), vr = page.getViewport({ scale: scale * dpr });
+      const vc = page.getViewport({ scale }), dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16e6 / Math.max(1, vc.width * vc.height)))), vr = page.getViewport({ scale: scale * dpr });
       dims[i] = [vc.width / scale, vc.height / scale]; p.el.style.width = vc.width + "px"; p.el.style.height = vc.height + "px";
-      const cv = document.createElement("canvas"); cv.width = Math.floor(vr.width); cv.height = Math.floor(vr.height); cv.style.width = vc.width + "px"; cv.style.height = vc.height + "px";
+      const cv = document.createElement("canvas"); cv.width = Math.floor(vr.width); cv.height = Math.floor(vr.height); cv.style.width = "100%"; cv.style.height = "100%";
       await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vr }).promise;
       if (dead || g !== gen || p.done !== g) return;
       p.el.replaceChildren(cv); drawHl(i);
@@ -3142,6 +3146,43 @@ async function readBook(id){
     else if (k === "zin") relayout(Math.min(4, +(factor * 1.2).toFixed(3))); else if (k === "zout") relayout(Math.max(0.4, +(factor / 1.2).toFixed(3))); else if (k === "fit") relayout(1);
   });
   inp.addEventListener("change", () => goTo((parseInt(inp.value) || 1) - 1));
+  /* ---- pinch to zoom (two fingers) and Ctrl + wheel / trackpad pinch: same feel as Notes. The page stays under your fingers while you zoom, and sharp text is drawn when you let go ---- */
+  let za = null, pt = null, wT = 0;
+  const pdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const pmid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const zStart = (cx, cy) => {
+    const rc = body.getBoundingClientRect(), sy = body.scrollTop + cy - rc.top, sx = body.scrollLeft + cx - rc.left; let i = 0;
+    for (let k = 0; k < N; k++) { if (pgs[k].el.offsetTop <= sy) i = k; else break; }
+    const el = pgs[i].el; za = { i, fx: (sx - el.offsetLeft) / Math.max(1, el.offsetWidth), fy: (sy - el.offsetTop) / Math.max(1, el.offsetHeight) };
+    zoomLive = true; r.classList.add("pd-zooming");
+  };
+  const zTo = (nf, cx, cy) => {
+    if (!za || dead) return;
+    nf = Math.min(4, Math.max(0.4, +nf.toFixed(3))); const rc = body.getBoundingClientRect();
+    factor = nf; layout();
+    const el = pgs[za.i].el;
+    body.scrollTo({ left: el.offsetLeft + za.fx * el.offsetWidth - (cx - rc.left), top: el.offsetTop + za.fy * el.offsetHeight - (cy - rc.top), behavior: "instant" });
+  };
+  const zEnd = () => {
+    clearTimeout(wT); if (!zoomLive) return; zoomLive = false; za = null; r.classList.remove("pd-zooming");
+    if (dead) return;
+    gen++; pgs.forEach(x => { x.done = -1; x.el.querySelectorAll(".textLayer,.pd-hl").forEach(n => n.remove()); });   /* the old sharp pictures stay (stretched) until the new ones are ready */
+    layout(); watch(); tick();
+  };
+  body.addEventListener("touchstart", e => {
+    if (e.touches.length !== 2) return; const m = pmid(e.touches); zStart(m[0], m[1]); pt = { d: Math.max(1, pdist(e.touches)), f: factor }; window.__pjPinchT = performance.now();
+  }, { passive: true });
+  body.addEventListener("touchmove", e => {
+    if (!pt || e.touches.length !== 2) return; e.preventDefault(); const m = pmid(e.touches);
+    zTo(pt.f * pdist(e.touches) / pt.d, m[0], m[1]); window.__pjPinchT = performance.now();
+  }, { passive: false });
+  const pEnd = e => { if (pt && e.touches.length < 2) { pt = null; zEnd(); window.__pjPinchT = performance.now(); } };
+  body.addEventListener("touchend", pEnd, { passive: true }); body.addEventListener("touchcancel", pEnd, { passive: true });
+  body.addEventListener("wheel", e => {
+    if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+    zStart(e.clientX, e.clientY); zTo(factor * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+    clearTimeout(wT); wT = setTimeout(zEnd, 180);
+  }, { passive: false });
   let rzT = 0, lastW = body.clientWidth; const onRz = () => { clearTimeout(rzT); rzT = setTimeout(() => { if (Math.abs(body.clientWidth - lastW) > 4) { lastW = body.clientWidth; relayout(); } }, 200); };
   const onKey = e => { if (e.key !== "Escape") return; const t = e.target; if (t && t.closest && t.closest("input,textarea")) return; if (!sBox.hidden) closeSb(); else closeReader(); };
   addEventListener("resize", onRz); document.addEventListener("keydown", onKey);
@@ -6542,8 +6583,9 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
       ? `<button type="button" class="pfg pf-btn" onclick="pomoStop()">${RESET} Reset</button><button type="button" class="pfg pf-btn on" onclick="pomoPause()">${r.paused ? PLAY + " Resume" : "Pause"}</button><button type="button" class="pfg pf-btn" onclick="pomoSkip()">Skip</button>`
       : `<button type="button" class="pfg pf-btn" onclick="pomoReset()">${RESET} Reset</button><button type="button" class="pfg pf-btn on" onclick="pomoStart()">${PLAY} Start</button>`;
     const field = (id, lab, k, v, a, b) => `<div><label for="${id}">${lab}</label><input id="${id}" type="number" min="${a}" max="${b}" value="${v}" onchange="pomoNum('${k}',this.value,${a},${b})"></div>`;
-    lastSet = `<div class="pfg pf-set">${field("pm_f", "Pomodoro", "focus", mins.focus, 1, 180)}${field("pm_b", "Short Break", "brk", mins.brk, 1, 60)}${field("pm_l", "Long Break", "long", mins.long, 1, 90)}${field("pm_r", "Sessions", "rounds", rounds, 1, 12)}</div>`;
-    return `<div class="pfg pf-tabs" role="group" aria-label="Timer mode">${tabs}</div>
+    const setTop = `<div class="pfg pf-set pf-set-top">${field("pm_f", "Pomodoro", "focus", mins.focus, 1, 180)}${field("pm_b", "Short Break", "brk", mins.brk, 1, 60)}${field("pm_l", "Long Break", "long", mins.long, 1, 90)}${field("pm_r", "Sessions", "rounds", rounds, 1, 12)}</div>`;
+    lastSet = "";
+    return `${setTop}
       <div class="pf-ring"><svg viewBox="0 0 240 240" aria-hidden="true"><circle class="trk" cx="120" cy="120" r="108"/><circle class="prg" id="pmRing" cx="120" cy="120" r="108" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 120 120)"/></svg>
         <div class="pf-c"><div class="pm-time" id="pmTime">${time}</div><div class="pf-ph">${names[ph]}${r && r.paused ? " &middot; paused" : ""}</div></div></div>
       <div class="pf-dots" aria-label="Sessions">${Array.from({ length: rounds }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div>
@@ -6813,7 +6855,7 @@ if (!RO && !PHONE && window.indexedDB) (function(){
   R.addEventListener("pointermove", e => { if (dragging) dragTo(e.clientY); });
   const endDrag = () => { if (!dragging) return; dragging = false; R.classList.remove("drag"); show(R, 900); };
   R.addEventListener("pointerup", endDrag); R.addEventListener("pointercancel", endDrag);
-  addEventListener("scroll", () => { tick(); if (view()) show(R, 1400); }, { passive: true });
+  let railQ = 0; addEventListener("scroll", () => { if (railQ) return; railQ = requestAnimationFrame(() => { railQ = 0; tick(); if (view()) show(R, 1400); }); }, { passive: true });
   addEventListener("resize", tick);
   addEventListener("mousemove", e => {
     if (!fine || !view()) return;
@@ -6956,7 +6998,16 @@ const hHash = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.cha
 const hYmd = t => { const d = new Date(t), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "." + z(d.getMonth() + 1) + "." + z(d.getDate()); };
 const hAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today" : d === 1 ? "1 day ago" : d < 30 ? d + " days ago" : hYmd(t); };
 const hDates = (up, seen) => "Uploaded " + hAgo(up || Date.now()) + "<br>" + (seen ? "Last seen " + hAgo(seen) : "Not opened yet");
-const hCover = c => { const k = c.id + ":" + (c.updated || 0); if (!hCov.has(k)) { const m = /<img[^>]+src=["'](data:image[^"']+)["']/i.exec((c.explanation || []).join("") + (c.example || "")); hCov.set(k, m ? m[1] : ""); } return hCov.get(k); };
+const hBlobs = new Map();
+const hU = u => {   /* big embedded pictures become one small cached link, so redrawing the folder is fast */
+  if (typeof u !== "string" || u.length < 4000 || u.slice(0, 5) !== "data:") return u;
+  let r = hBlobs.get(u); if (r) return r;
+  try { const i = u.indexOf(","), meta = u.slice(5, i); if (!/;base64/i.test(meta)) return u;
+    const bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+    r = URL.createObjectURL(new Blob([a], { type: meta.split(";")[0] || "image/png" })); } catch (e) { r = u; }
+  hBlobs.set(u, r); return r;
+};
+const hCover = c => { const k = c.id + ":" + (c.updated || 0); if (!hCov.has(k)) { const m = /<img[^>]+src=["'](data:image[^"']+)["']/i.exec((c.explanation || []).join("") + (c.example || "")); hCov.set(k, m ? hU(m[1]) : ""); } return hCov.get(k); };
 const hDesc = id => { const s = new Set(); const w = i => { s.add(i); hKids(i).forEach(x => w(x.id)); }; w(id); return s; };
 const bUpd = (id, fn) => bdb("readwrite", s => { const g = s.get(id); g.onsuccess = () => { if (g.result) { fn(g.result); s.put(g.result); } }; });
 const hSty = (id, hue) => { const l = hLook(id); return "--hc:" + (l.color || hue) + ";"; };
@@ -7028,12 +7079,12 @@ function hRefresh(){
   const dots = '<button class="hm-dots" aria-label="More" onclick="hDots(event)">\u22EE</button>';
   const pos = id => { const p = lay.pos[id]; return free && p ? `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;` : ""; };
   const frc = free ? " fr" : "", rs = free ? '<i class="fr-rs"></i>' : "", drg = RO || free ? "" : 'draggable="true"';
-  const fCard = x => { const n = hKids(x.id).length + hFiles(x.id).length + hBooks(x.id).length, l = hLook(x.id), img = l.img ? `background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),url('${l.img}');` : "";
+  const fCard = x => { const n = hKids(x.id).length + hFiles(x.id).length + hBooks(x.id).length, l = hLook(x.id), img = l.img ? `background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),url('${hU(l.img)}');` : "";
     return `<div class="hf${l.img ? " pic" : ""}${frc}" tabindex="0" data-k="f" data-id="${x.id}" ${drg} style="${hSty(x.id, HM_COL[x.color] || x.color || HM_COL.lav)}${img}${pos(x.id)}" onclick="hOpenF('${x.id}')" onkeydown="if(event.key==='Enter')hOpenF('${x.id}')">${dots}${pinSet.has(x.id) ? '<em class="hpin" title="Pinned">\u2605</em>' : ""}<div class="hf-n">${esc(x.name)}</div><div class="hf-f"><em class="hf-i">${esc(x.desc || "")}</em><div class="hf-m"><span>${x.created ? "Created " + hAgo(x.created) : ""}</span><span>${hCnt(x.id)}</span></div></div>${rs}</div>`; };
   const cover = (img, txt) => img ? `<div class="hc-cv" style="background-image:url('${img}')"></div>` : `<div class="hc-cv gen"><span>${esc(txt)}</span></div>`;
   const card = (k, id, cv, meta, title, chips, hue) => `<div class="hc${frc}" tabindex="0" data-k="${k}" data-id="${id}" ${drg} style="${hSty(id, hue)}${pos(id)}" onclick="hOpen('${k}','${id}')" onkeydown="if(event.key==='Enter')hOpen('${k}','${id}')">${cv}${dots}${pinSet.has(id) ? '<em class="hpin" title="Pinned">\u2605</em>' : ""}<div class="hc-b"><div class="hc-t">${title}</div><div class="hc-c"><div class="hc-m">${meta}</div>${chips}</div></div>${rs}</div>`;
-  const cCard = c => card("c", c.id, cover(hLook(c.id).img || hCover(c), (plain(c.title)[0] || "N").toUpperCase()), hDates(c.created || c.updated, c.seen), esc(plain(c.title)), `<span>${(c.flashcards || []).length} cards</span><span>${qTotal(c)} questions</span>${hPct(c) ? `<span>${hPct(c)}% read</span>` : ""}${hStk(c.id)}`, HM_COL[HM_KEYS[hHash(c.id) % HM_KEYS.length]]);
-  const bCard = b => card("b", b.id, hLook(b.id).img || b.kind === "image" ? `<div class="hc-cv" style="background-image:url('${hLook(b.id).img || b.url}')"></div>` : cover("", "PDF"), (b.kind === "pdf" ? "PDF" : "Image") + " \u00B7 " + hDates(b.added, b.seen), esc(b.title), `<span>${bkSize(b.size)}</span>${hPct(b) ? `<span>${hPct(b)}% read</span>` : ""}${hStk(b.id)}`, HM_COL.rose);
+  const cCard = c => card("c", c.id, cover(hU(hLook(c.id).img) || hCover(c), (plain(c.title)[0] || "N").toUpperCase()), hDates(c.created || c.updated, c.seen), esc(plain(c.title)), `<span>${(c.flashcards || []).length} cards</span><span>${qTotal(c)} questions</span>${hPct(c) ? `<span>${hPct(c)}% read</span>` : ""}${hStk(c.id)}`, HM_COL[HM_KEYS[hHash(c.id) % HM_KEYS.length]]);
+  const bCard = b => card("b", b.id, hLook(b.id).img || b.kind === "image" ? `<div class="hc-cv" style="background-image:url('${hU(hLook(b.id).img) || b.url}')"></div>` : cover("", "PDF"), (b.kind === "pdf" ? "PDF" : "Image") + " \u00B7 " + hDates(b.added, b.seen), esc(b.title), `<span>${bkSize(b.size)}</span>${hPct(b) ? `<span>${hPct(b)}% read</span>` : ""}${hStk(b.id)}`, HM_COL.rose);
   const bar = `<div class="hm-bar">${f && f.id !== SHARE_ROOT ? `<button class="hm-back" aria-label="Back" title="Back" onclick="navBack()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}<div class="hm-path" role="navigation" aria-label="Path">${SHARE_ROOT ? "" : `<button data-drop="home" class="${f ? "" : "cur"}" onclick="hGoF(null)">Home</button>`}${path.map((x, i) => `${SHARE_ROOT && i === 0 ? "" : "<span>\u203A</span>"}<button data-drop="${x.id}" class="${i === path.length - 1 ? "cur" : ""}" onclick="hGoF('${x.id}')">${esc(x.name)}</button>`).join("")}</div><span class="hm-sp"></span></div>`;
   let body;
   if (free) body = `<div class="hm-free" id="hfree">${fol.map(fCard).join("")}${ch.map(cCard).join("")}${bk.map(bCard).join("")}</div>`;
@@ -7588,7 +7639,7 @@ window.mzArt = function(html){
       if (i >= 0 && ["saving", "history", "calendar", "chapters"].includes(stack[i].p)) { const st = stack[i]; stack.length = i; busy = true; try { go(st.p); } finally { busy = false; } return; }
       const c = typeof current === "function" ? current() : null;
       busy = true;
-      try { hFolder = c && c.folder && hFolderById(c.folder) ? c.folder : null; go("home"); if (typeof hRefresh === "function") hRefresh(); }
+      try { hFolder = c && c.folder && hFolderById(c.folder) ? c.folder : null; go("home"); }
       finally { busy = false; }
       return;
     }
@@ -7662,7 +7713,7 @@ window.mzArt = function(html){
   const all = () => PGS.forEach(fixOne);
   let queued = false;
   const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; all(); }); };
-  const m = document.getElementById("main"); if (m) new MutationObserver(queue).observe(m, { childList: true, subtree: true });
+  const m = document.getElementById("main"); if (m) new MutationObserver(recs => { if (recs.some(r => !(r.target.closest && r.target.closest(".pf-ring")))) queue(); }).observe(m, { childList: true, subtree: true });
   setInterval(all, 400); all();
 })();
 
@@ -8370,7 +8421,8 @@ html:not(#g) body .crf .rte.compact{min-height:42px!important;box-sizing:border-
     const pf = [...document.querySelectorAll(".pf.pf3")].find(e => e.offsetParent), main = pf && pf.querySelector(".pf-main"), bar = pf && pf.parentNode.querySelector(".pf-setwide");
     if (!pf || !main || !bar || innerWidth <= 1100) { H.classList.remove("pffit"); document.querySelectorAll(".pffit-end").forEach(e => e.classList.remove("pffit-end")); return; }
     H.classList.add("pffit");
-    const top = pf.getBoundingClientRect().top + scrollY, h = Math.max(360, Math.floor(innerHeight - top - bar.offsetHeight - 26));
+    const RES = 0; if (H.style.getPropertyValue("--pfres") !== RES + "px") H.style.setProperty("--pfres", RES + "px");
+    const top = pf.getBoundingClientRect().top + scrollY, h = Math.max(360, Math.floor(innerHeight - top - bar.offsetHeight - 26 - RES));
     const kids = [...main.children], other = kids.filter(e => !e.classList.contains("pf-ring")).reduce((m, e) => m + e.offsetHeight, 0) + 12 * (kids.length - 1);
     const ring = Math.max(130, Math.min(270, h - other - 2));
     if (H.style.getPropertyValue("--pfh") !== h + "px") H.style.setProperty("--pfh", h + "px");
@@ -8379,7 +8431,7 @@ html:not(#g) body .crf .rte.compact{min-height:42px!important;box-sizing:border-
     for (let e = bar.parentElement; e && e !== H; e = e.parentElement) { e.classList.add("pffit-end"); }
   }
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
-  new MutationObserver(ask).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "hidden", "data-pg"] });
+  new MutationObserver(recs => { if (recs.some(r => !(r.target.closest && r.target.closest(".pf-ring,#pomoBtn")))) ask(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "hidden", "data-pg"] });
   new ResizeObserver(ask).observe(document.body);
   addEventListener("resize", ask); ask();
 })();
@@ -9977,6 +10029,105 @@ html:not(#g) body .c2n button:first-child{width:auto!important;min-width:0;paddi
 /* History filters: pills keep their size and wrap to a new line instead of being squeezed together */
 html body .hfilter{flex-wrap:wrap!important;gap:8px}
 html:not(#g) body .hfilter button{flex:0 0 auto!important;min-width:0;padding:0 16px!important;white-space:nowrap;font-size:.8rem}
+</style>
+<style id="pj-focus-css">
+/* ===== ONE-TAP READING FOCUS (Viewer + Notes) =====
+   Tap or click the page once: every widget is hidden (menu, header, calendar widget, back / search / zoom bar, rails, contents button).
+   Tap or click once more and they all come back. Works on phone (portrait and landscape) and on PC. */
+html.pj-focus:not(#g):not(#pjf1):not(#pjf2) :is(nav,#layoutbar,#toprow,#widget,#rpR,#rpL,#bkPanel,#stage .phead,.hm-nb,#docReader .pd-head,#docReader #pdR,#docReader #pdLW){display:none!important}
+/* the bars are gone, so give their room back to the text */
+html.pj-focus:not(#g):not(#pjf1):not(#pjf2) body #docReader{padding:0!important}
+html.pj-focus:not(#g):not(#pjf1):not(#pjf2) body #docReader .pd-body{padding:6px 0 20px!important}
+html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{padding-top:6px!important;padding-bottom:14px!important}
+</style>
+<script id="pj-focus-js">
+(function(){
+  if (window.__pjFocusTap) return; window.__pjFocusTap = 1;
+  const root = document.documentElement;
+  const rd = () => document.getElementById("docReader");
+  const notesOn = () => root.getAttribute("data-pg") === "explain" && !!document.querySelector(".hm-nb");
+  const reading = () => !!rd() || notesOn();
+  const vis = sel => { try { return [...document.querySelectorAll(sel)].some(el => el.getClientRects().length); } catch (e) { return false; } };
+
+  /* taps on these never switch the widgets (buttons, links, inputs, bars, notes marks, pop-ups...) */
+  const SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[contenteditable="true"],[onclick],[role="button"],[role="dialog"],' +
+    '.sn-mark,.sn-pin,#snFab,.pd-top,.pd-pop,.hm-nb,nav,#layoutbar,#pdLW,#pdR,#rpR,#rpL,#bkPanel,.mz-gap,.gcard h2,.qgroup .qhead,.hday.gh,.hlb,.hdlg,#hmenu,.srch-box,#snPopBg';
+  const OVERLAYS = '#snPopBg,.hdlg,#hmenu,.srch-box,.hlb,#pdSres:not([hidden]),#pdSbox:focus-within';
+
+  /* leave focus mode by itself when the reading screen is closed or another file is opened */
+  let ctx = null;
+  const sync = () => { const c = rd() || (notesOn() ? "notes" : null); if (c !== ctx) { ctx = c; root.classList.remove("pj-focus"); } };
+  try {
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-pg"] });
+    new MutationObserver(sync).observe(document.body, { childList: true });
+  } catch (e) {}
+
+  /* keep the text you are reading exactly where it is while the bars disappear / appear */
+  const anchorAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest(".pd-pg,.bk-page") : null; };
+  function toggle(x, y) {
+    const pdf = rd(), sc = pdf ? document.getElementById("pdBody") : document.scrollingElement;
+    const a = anchorAt(x, y) || anchorAt(innerWidth / 2, y);
+    const before = a ? a.getBoundingClientRect().top : 0;
+    root.classList.toggle("pj-focus");
+    if (a && sc) {
+      void a.offsetHeight;
+      const d = a.getBoundingClientRect().top - before;
+      if (Math.abs(d) > 0.5) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
+    }
+  }
+  window.pjFocusToggle = () => { sync(); if (reading()) toggle(innerWidth / 2, innerHeight / 2); };
+
+  const hasSel = () => { const s = getSelection(); return !!s && !s.isCollapsed && String(s).trim().length > 0; };
+  let st = null, last = -1e9, mt = 0;
+  addEventListener("pointerdown", e => {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) { st = null; return; }
+    st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, sel: hasSel(), mv: false };
+  }, true);
+  addEventListener("pointermove", e => { if (st && e.pointerId === st.id && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) st.mv = true; }, true);
+  addEventListener("pointercancel", () => { st = null; }, true);
+  addEventListener("dblclick", () => { clearTimeout(mt); }, true);   /* double click selects a word: do not toggle */
+  addEventListener("pointerup", e => {
+    const s = st; st = null;
+    if (!s || e.pointerId !== s.id || s.mv || s.sel || e.timeStamp - s.t > 450 || performance.now() - (window.__pjPinchT || 0) < 500) return;   /* a drag, a scroll, a text selection or a long press is not a tap */
+    sync(); if (!reading()) return;
+    const t = e.target; if (!(t instanceof Element) || t.closest(SKIP) || vis(OVERLAYS)) return;
+    if (t.scrollHeight > t.clientHeight + 1 && e.clientX > t.getBoundingClientRect().left + t.clientWidth) return;   /* the scrollbar */
+    if (e.clientX >= root.clientWidth) return;
+    const x = e.clientX, y = e.clientY;
+    const go = () => { const n = performance.now(); if (n - last < 250 || hasSel() || !reading()) return; last = n; toggle(x, y); };
+    if (e.pointerType === "mouse") { clearTimeout(mt); mt = setTimeout(go, 240); } else go();   /* mouse waits a moment so a double click can still select a word */
+  }, true);
+})();
+</script>
+<style id="pj-pomo-fix">
+/* ===== POMODORO: no dark patches, lighter page, timer settings on top, mode tabs at the bottom ===== */
+/* big blurred shadows were clipped by the Material / Tasks columns (that was the dark box), and dozens of blur layers made scrolling heavy */
+html:not(#g):not(#pjp) body .pf :is(.pfg,.pf-set,.pf-tabs,input,button),
+html:not(#g):not(#pjp) body .pf-setwide :is(.pfg,.pf-set,.pf-tabs,input,button){-webkit-backdrop-filter:none!important; backdrop-filter:none!important}
+html:not(#g):not(#pjp) body :is(.pf-mat,.pf-side,.pf-list){background:transparent!important}
+html:not(#g):not(#pjp) body :is(.pf-mat,.pf-side) :is(.pfg,.pf-task,.pf-btn,input){box-shadow:var(--g-hi)!important}
+html:not(#g):not(#pjp) body :is(.pf-mat,.pf-side) .pf-task.sel{box-shadow:inset 0 0 0 1.5px var(--pfa),var(--g-hi)!important}
+/* timer settings: the pill that used to hold the mode words */
+html:not(#g):not(#pjp) body .pf-main .pf-set-top{align-self:stretch; width:100%; box-sizing:border-box; flex-wrap:nowrap; justify-content:space-around; gap:6px; padding:7px 14px 8px; border-radius:999px}
+html:not(#g):not(#pjp) body .pf-main .pf-set-top > div{gap:3px; min-width:0}
+html:not(#g):not(#pjp) body .pf-main .pf-set-top label{font-size:.62rem; letter-spacing:.06em; white-space:nowrap}
+html:not(#g):not(#pjp) body .pf-main .pf-set-top input{width:58px; padding:5px 4px; font:700 .95rem var(--head)}
+/* mode tabs: same pill as before, now in the bottom bar (wide screens) or under the Start button (narrow screens) */
+html:not(#g):not(#pjp) body .pf-setwide{display:flex; justify-content:center}
+html:not(#g):not(#pjp) body .pf-setwide .pf-tabs{width:min(540px,100%); box-sizing:border-box; margin:0 auto}
+html:not(#g):not(#pjp) body .pf-tabs-in{align-self:stretch; width:100%; box-sizing:border-box}
+html:not(#g):not(#pjp) body .pf-tabs button{flex:1 1 0; white-space:nowrap}
+html.pffit:not(#g):not(#pjp) body .pf-setwide{margin:0 0 var(--pfres,0px)!important}
+@media(min-width:1101px){html:not(#g):not(#pjp) body .pf-tabs-in{display:none!important}}
+@media(max-width:1100px){html:not(#g):not(#pjp) body .pf-setwide{display:none!important}}
+@media(max-width:560px){
+  html:not(#g):not(#pjp) body .pf-main .pf-set-top{flex-wrap:wrap; border-radius:26px; gap:8px 12px}
+  html:not(#g):not(#pjp) body .pf-tabs button{padding:9px 6px!important; font-size:.82rem!important}
+}
+</style>
+<style id="pj-pomo-space">
+/* the mode-tab bar is gone: no space is kept for it, the columns use the full height */
+html:not(#g):not(#pjp) body .pf-setwide{display:none!important; margin:0!important; padding:0!important; height:0!important}
 </style>
 </body>
 </html>
