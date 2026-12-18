@@ -3356,7 +3356,13 @@ async function readBook(id){
         const vp = page.getViewport({ scale: Math.min(k * pxs * 1.5, cap) }), cv = document.createElement("canvas");
         cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = v0.width * k + "px"; cv.style.height = v0.height * k + "px";
         await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vp }).promise;
-        if (!dead) el.replaceChildren(cv);
+        if (dead) return;
+        const wr = document.createElement("div"); wr.className = "bv-pg"; wr.dataset.i = i;
+        wr.style.cssText = "position:relative;flex:none;width:" + v0.width * k + "px;height:" + v0.height * k + "px"; wr.appendChild(cv); el.replaceChildren(wr);
+        if (lib.TextLayer) {
+          const tl = document.createElement("div"); tl.className = "textLayer"; tl.style.setProperty("--total-scale-factor", k); tl.style.setProperty("--scale-factor", k); wr.appendChild(tl);
+          try { await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport: page.getViewport({ scale: k }) }).render(); } catch (e) { tl.remove(); }
+        }
       },
       drop: (i, el) => el.replaceChildren(),
       onPage: p => { cur = p; if (document.activeElement !== inp) inp.value = p + 1; markRail(); clearTimeout(saveT); saveT = setTimeout(() => pdSavePos(b.id, cur, N), 700); },
@@ -7347,7 +7353,7 @@ function hProps(id){
   const f = hFolderById(id); if (!f) return; const st = hStat(id), path = []; for (let x = f.parent ? hFolderById(f.parent) : null; x; x = x.parent ? hFolderById(x.parent) : null) path.unshift(x.name);
   const row = (a, b) => `<div class="hp-r"><span>${a}</span><span>${b}</span></div>`;
   const items = [...hKids(id).map(x => [x.name, "Folder", hFSize(x.id)]), ...hFiles(id).map(c => [plain(c.title) || "Untitled", "Study material", hCSize(c)]), ...hBooks(id).map(b => [b.title, b.kind === "pdf" ? "PDF" : "Image", b.size || 0])];
-  hDlg(`<h3>${esc(f.name)} \u00B7 Properties</h3>${row("Location", esc(["Home", ...path].join(" \u203A ")))}${f.desc ? row("Info", esc(f.desc)) : ""}${row("Created", f.created ? esc(new Date(f.created).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })) + " (" + hAgo(f.created) + ")" : "\u2014")}${row("Total size", hSizeTxt(st.size))}${row("Subfolders", st.folders)}${row("Study materials", st.notes)}${row("PDFs", st.pdfs)}${row("Images", st.images)}<div class="hp-h">Inside this folder (${items.length})</div><div class="hp-l">${items.length ? items.map(([n, t, z]) => row(esc(n) + "<br><small>" + t + "</small>", hSizeTxt(z))).join("") : '<p style="color:var(--muted);margin:6px 0">Empty</p>'}</div><div class="hrow"><button class="hm-btn" onclick="hDlgClose()">Close</button></div>`);
+  hDlg(`<h3>${esc(f.name)} \u00B7 Properties</h3>${row("Location", esc(["Home", ...path].join(" \u203A ")))}${f.desc ? row("Info", esc(f.desc)) : ""}${row("Created", f.created ? esc(new Date(f.created).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b([ap])\.?m\.?\b/gi, (m, c) => c.toUpperCase() + "M")) + " (" + hAgo(f.created) + ")" : "\u2014")}${row("Total size", hSizeTxt(st.size))}${row("Subfolders", st.folders)}${row("Study materials", st.notes)}${row("PDFs", st.pdfs)}${row("Images", st.images)}<div class="hp-h">Inside this folder (${items.length})</div><div class="hp-l">${items.length ? items.map(([n, t, z]) => row(esc(n) + "<br><small>" + t + "</small>", hSizeTxt(z))).join("") : '<p style="color:var(--muted);margin:6px 0">Empty</p>'}</div><div class="hrow"><button class="hm-btn" onclick="hDlgClose()">Close</button></div>`);
 }
 function hMoveDlg(k, id){
   const bad = k === "f" ? hDesc(id) : new Set(), rows = [];
@@ -7893,7 +7899,8 @@ window.mzArt = function(html){
   "use strict";
   const COLORS = ["#FFE066", "#FFB3C7", "#A8E6A1", "#A8D4FF"];
   const list = () => (store.stickies = store.stickies || []);
-  const BLKS = ".rich,.feat li,.bk-stage .bk-body :is(p,li,h1,h2,h3,h4,td,th,blockquote:not(:has(p)),aside:not(:has(p,li)))";
+  const BLK_IN = ".bk-body :is(p,li,h1,h2,h3,h4,td,th,blockquote:not(:has(p)),aside:not(:has(p,li)))";
+  const BLKS = ".rich,.feat li,.bk-stage " + BLK_IN;
   const uid = () => "sn" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const save = () => { try { persist(); } catch (e) {} };
   const clip = (t, n) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
@@ -7949,7 +7956,15 @@ window.mzArt = function(html){
     const sc = r.startContainer, el = sc.nodeType === 1 ? sc : sc.parentElement; if (!el || !el.closest) return null;
     if (el.closest(".rte,input,textarea,#snPop")) return null;
     const tl = el.closest("#docReader .textLayer");
-    if (tl) { const pg = tl.closest(".pd-pg"); return pg && cbBookOpen ? { kind: "pdf", r, pg } : null; }
+    if (tl) { const pg = tl.closest(".pd-pg,.bv-pg"); return pg && cbBookOpen ? { kind: "pdf", r, pg } : null; }
+    /* Notes in book view: the page on screen is a copy, so find the same paragraph in the real notes */
+    const cp = el.closest(".bv-host .bk-page");
+    if (cp && !$("docReader") && cp.dataset.bvi != null && window.bvNotesPage) {
+      const src = window.bvNotesPage(+cp.dataset.bvi), blk = el.closest(BLK_IN); if (!src || !blk || !cp.contains(blk)) return null;
+      const sv = src.closest("#paneA,#bodyA,#bodyB"), sb = [...src.querySelectorAll(BLK_IN)][[...cp.querySelectorAll(BLK_IN)].indexOf(blk)];
+      if (!sv || !sb || !sv.querySelector(".notesact")) return null;
+      return { kind: "note", r, blk, v: sv, bi: [...sv.querySelectorAll(BLKS)].indexOf(sb) };
+    }
     const v = el.closest("#paneA,#bodyA,#bodyB");
     if (v && v.querySelector(".notesact") && !$("docReader")) { const blk = el.closest(BLKS); if (blk && v.contains(blk)) return { kind: "note", r, blk, v }; }
     return null;
@@ -7976,7 +7991,7 @@ window.mzArt = function(html){
   /* ---------- Notes: remember WHERE in the text (block + character offset) ---------- */
   function noteDraft(c) {
     const ch = current(); if (!ch) return null;
-    const blks = [...c.v.querySelectorAll(BLKS)], bi = blks.indexOf(c.blk); if (bi < 0) return null;
+    const blks = [...c.v.querySelectorAll(BLKS)], bi = c.bi != null ? c.bi : blks.indexOf(c.blk); if (bi < 0) return null;
     const r2 = c.r.cloneRange(); if (!c.blk.contains(r2.endContainer)) r2.setEnd(c.blk, c.blk.childNodes.length);
     const pre = document.createRange(); pre.selectNodeContents(c.blk); pre.setEnd(r2.startContainer, r2.startOffset);
     const raw = r2.toString(), lead = raw.length - raw.replace(/^\s+/, "").length, quote = raw.trim(); if (!quote) return null;
@@ -8012,6 +8027,7 @@ window.mzArt = function(html){
       const row = v.querySelector(".notesact");
       if (row && items.length) { const b = document.createElement("button"); b.className = "btn small"; b.id = "snNoteBtn"; b.type = "button"; b.textContent = "Sticky notes (" + items.length + ")"; b.onclick = () => openList("note", ch.id); row.appendChild(b); }
     });
+    try { if (window.bvNotesRefresh) window.bvNotesRefresh(); } catch (e) {}
   }
   const wrapRender = () => {
     const base = window.renderExplain; if (typeof base !== "function" || base.__sn) return;
@@ -8060,7 +8076,7 @@ window.mzArt = function(html){
       const b = document.createElement("button"); b.type = "button"; b.id = "snPdBtn"; b.className = "pd-ic solo"; b.title = "Sticky notes"; b.setAttribute("aria-label", "Sticky notes"); b.innerHTML = ICON;
       b.onclick = () => openList("pdf", cbBookOpen); top.appendChild(b);
     }
-    rd.querySelectorAll(".pd-pg").forEach(pg => { if (pg.querySelector("canvas") && !pg.querySelector(".sn-layer")) pdLayer(pg); });
+    rd.querySelectorAll(".pd-pg,.bv-pg").forEach(pg => { if (pg.querySelector("canvas") && !pg.querySelector(".sn-layer")) pdLayer(pg); });
   }
   new MutationObserver(() => { clearTimeout(scanT); scanT = setTimeout(scanPdf, 150); }).observe(document.body, { childList: true, subtree: true });
 
@@ -8068,7 +8084,7 @@ window.mzArt = function(html){
   function closePop() { const b = $("snPopBg"); if (b) b.remove(); }
   function refresh(s) {
     if (s.kind === "note") applyNoteMarks();
-    else document.querySelectorAll("#docReader .pd-pg").forEach(pg => { if (+pg.dataset.i === s.page && pg.querySelector("canvas")) pdLayer(pg); });
+    else document.querySelectorAll("#docReader .pd-pg,#docReader .bv-pg").forEach(pg => { if (+pg.dataset.i === s.page && pg.querySelector("canvas")) pdLayer(pg); });
   }
   function sheet(html, color) {
     closePop();
@@ -8115,6 +8131,7 @@ window.mzArt = function(html){
   async function jump(s, edit) {
     if (s.kind === "pdf") {
       if (!($("docReader") && cbBookOpen === s.ref)) { await readBook(s.ref); if (!($("docReader") && cbBookOpen === s.ref)) return; }
+      { const rd0 = $("docReader"), tg = rd0 && rd0.classList.contains("bv-on") && $("pdBv"); if (tg) { tg.click(); await new Promise(r => setTimeout(r, 250)); } }
       const body = $("pdBody"), pg = body && body.querySelector('.pd-pg[data-i="' + s.page + '"]');
       if (pg) body.scrollTo({ top: Math.max(0, pg.offsetTop + ((s.rects && s.rects[0] ? s.rects[0].y : 0) / 100) * pg.offsetHeight - 160) });
       setTimeout(() => { flash(document.querySelector('.sn-pin[data-sn="' + s.id + '"]')); if (edit) openEditor(s, false); }, 700);
@@ -10227,16 +10244,20 @@ html .bk-stage .bk-page:not(.bk-first) .bk-hd{margin-bottom:16px!important}
 .bv-host{position:absolute;left:0;right:0;top:0;bottom:0;z-index:4;display:flex;flex-direction:column;background:transparent;color:var(--ink);animation:bvIn .35s ease both;-webkit-tap-highlight-color:transparent}
 .bv-host.bv-fixed{position:fixed;z-index:20}
 @keyframes bvIn{from{opacity:0}to{opacity:1}}
-.bv-view{flex:1 1 auto;min-height:0;overflow:auto;display:flex;touch-action:pan-x pan-y;overscroll-behavior:contain;outline:0;scrollbar-width:thin;background:transparent;padding-bottom:50px;box-sizing:border-box}
+.bv-view{flex:1 1 auto;min-height:0;display:flex;touch-action:pan-x pan-y;overscroll-behavior:contain;outline:0;overflow:hidden;contain:layout;scrollbar-width:thin;background:transparent;padding-bottom:50px;box-sizing:border-box}
+.bv-view.bv-z{overflow:auto}
 .bv-fit{margin:auto;position:relative;flex:none}
 .bv-sc{position:absolute;left:0;top:0;transform-origin:0 0}
 .bv-pr{perspective:2800px}
 .bv-bk{position:relative;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.5,.05,.25,1)}
-.bv-leaf{will-change:transform;position:absolute;top:0;transform-origin:0 50%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.45,.05,.25,1),opacity 1s}
+.bv-leaf{position:absolute;top:0;transform-origin:0 50%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.45,.05,.25,1),opacity 1s}
+.bv-leaf.go{will-change:transform}
 .bv-leaf.f{transform:rotateY(-180deg)}
 .bv-one .bv-leaf.f{transform:rotateY(-105deg);opacity:0;pointer-events:none}
 .bv-face{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden;background:var(--bvbg,#fff);box-shadow:0 2px 10px rgba(0,0,0,.28)}
 .bv-face.bk{transform:rotateY(180deg)}
+/* the flashcard rule ".fr{user-select:none;cursor:grab}" must not reach the book pages: words on them can be selected (sticky notes) */
+.bv-face,.bv-face.fr,.bv-face.bk{-webkit-user-select:text;user-select:text;cursor:auto}
 .bv-pgc{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
 .bv-face::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;background:linear-gradient(to right,rgba(0,0,0,.2),rgba(0,0,0,.05) 5%,rgba(0,0,0,0) 14%)}
 .bv-one .bv-face::after{display:none}
@@ -10341,7 +10362,7 @@ function pjBook(o){
   function paintInfo(){
     const sh = pagesShown(), last = Math.max(sh[0], sh[1]) + 1, pc = Math.round(Math.min(1, last / Math.max(1, n)) * 100);
     info.querySelector(".bv-pc").textContent = pc + "%"; info.querySelector(".bv-pbar i").style.width = pc + "%";
-    const d = new Date(); info.querySelector(".bv-dt").textContent = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + " \u00b7 " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const d = new Date(); info.querySelector(".bv-dt").textContent = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + " \u00b7 " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b([ap])\.?m\.?\b/gi, (m, c) => c.toUpperCase() + "M");
   }
   let clkT = 0;
   /* one tap: the widgets above step away, the progress bar takes their place and stays; the book grows into the free room. Tap again and the widgets come back. */
@@ -10353,14 +10374,17 @@ function pjBook(o){
     requestAnimationFrame(() => { relayout(); setTimeout(relayout, 120); });
   }
   const toggleInfo = () => setFocus(!focus);
-  function state(){
+  function state(d){
     edges(); label(); paintInfo();
     bPrev.disabled = flipped <= 0; bNext.disabled = flipped >= maxFlip();
-    ensure();
+    ensure(d);
     if (o.onPage) { const sh = pagesShown(); o.onPage(curPage(), sh); }
   }
   /* pages around the one on screen are drawn; the rest are given back */
-  function ensure(){
+  /* pages are drawn after the turn has finished, so the turn itself never stutters */
+  let enT = 0;
+  function ensure(d){ clearTimeout(enT); if (d) { enT = setTimeout(() => { if (!dead) ensureNow(); }, d); return; } ensureNow(); }
+  function ensureNow(){
     const c = spread ? 2 * flipped : flipped, from = spread ? c - 4 : c - 2, to = spread ? c + 3 : c + 3, want = [];
     for (let i = from; i <= to; i++) if (i >= 0 && i < n) want.push(i);
     want.sort((a, b) => Math.abs(a - c) - Math.abs(b - c));
@@ -10383,12 +10407,20 @@ function pjBook(o){
     const dir = t > flipped ? 1 : -1, cnt = Math.abs(t - flipped), inst = anim ? Math.max(0, cnt - 6) : cnt, ord = [];
     for (let k = 0; k < cnt; k++) ord.push(dir > 0 ? flipped + k : flipped - 1 - k);
     flipped = t;
-    ord.forEach((idx, k) => { if (k < inst) place(idx, dir > 0, false); else { const d = (k - inst) * 110; if (d) timers.push(setTimeout(() => place(idx, dir > 0, true), d)); else place(idx, dir > 0, true); } });
-    shift(); state();
+    /* the pages that fly past unseen are set in one go (one layout), only the last few really turn */
+    const quick = ord.slice(0, inst);
+    if (quick.length) {
+      quick.forEach(idx => { const lf = leaves[idx]; if (!lf) return; lf.style.transition = "none"; lf.classList.toggle("f", dir > 0); lf.style.zIndex = zf(idx, dir > 0); });
+      void bk.offsetWidth;
+      quick.forEach(idx => { const lf = leaves[idx]; if (lf) lf.style.transition = ""; });
+    }
+    ord.forEach((idx, k) => { if (k < inst) return; const d = (k - inst) * 110; if (d) timers.push(setTimeout(() => place(idx, dir > 0, true), d)); else place(idx, dir > 0, true); });
+    shift(); state(anim ? 450 : 0);
     timers.push(setTimeout(cull, 1100 + Math.max(0, cnt - inst) * 110));
     if (!anim) cull();
   }
   function layout(){
+    view.classList.toggle("bv-z", Z > 1.02); if (Z <= 1.02) { view.scrollLeft = 0; view.scrollTop = 0; }
     const sp = focus ? 50 : (o.safe ? Math.max(0, Math.round(o.safe())) : 0); view.style.paddingTop = sp + "px"; info.style.top = focus ? "8px" : (sp + 8) + "px";
     const vw = view.clientWidth, vh = view.clientHeight - sp; if (!vw || vh < 50) return;
     const bw = spread ? 2 * pw : pw, f = Math.min((vw - 16) / bw, (vh - 12 - 50) / ph);
@@ -10406,10 +10438,11 @@ function pjBook(o){
   }
   /* ----- input: buttons, tap on the page edges, swipe, wheel, keys, pinch ----- */
   host.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (!b || !host.contains(b)) return; if (b.dataset.a === "prev") go(flipped - 1, true); else if (b.dataset.a === "next") go(flipped + 1, true); });
+  const selIn = () => { const g = getSelection(); return !!(g && !g.isCollapsed && g.anchorNode && view.contains(g.anchorNode)); };
   let tp = null;
-  view.addEventListener("pointerdown", e => { tp = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now(), tg: e.target } : null; });
+  view.addEventListener("pointerdown", e => { tp = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now(), tg: e.target, sel: selIn() } : null; });
   view.addEventListener("pointerup", e => {
-    const d = tp; tp = null; if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    const d = tp; tp = null; if (!d || d.sel || selIn() || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
     if (d.tg.closest && d.tg.closest("a,button,input,textarea,[contenteditable]")) return;
     const rc = view.getBoundingClientRect(), x = (e.clientX - rc.left) / Math.max(1, rc.width);
     if (x < 0.25) go(flipped - 1, true); else if (x > 0.75) go(flipped + 1, true); else toggleInfo();
@@ -10417,18 +10450,18 @@ function pjBook(o){
   info.addEventListener("click", () => setFocus(false));
   let sx = 0, sy = 0, st = 0, pz = null;
   const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); pz = null; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
+  view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
   view.addEventListener("touchmove", e => { if (pz && e.touches.length === 2) { e.preventDefault(); setZ(pz.z * pd(e.touches) / pz.d); } }, { passive: false });
   view.addEventListener("touchend", e => {
     if (pz) { if (e.touches.length < 2) pz = null; return; }
-    if (!st || Z > 1.02 || e.changedTouches.length !== 1) return;
+    if (!st || selIn() || Z > 1.02 || e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; st = 0;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(flipped + (dx < 0 ? 1 : -1), true);
   }, { passive: true });
   let wl = 0;
   view.addEventListener("wheel", e => {
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZ(Z * Math.exp(-e.deltaY * 0.01)); return; }
-    if (Z > 1.02 || view.scrollHeight > view.clientHeight + 2 || view.scrollWidth > view.clientWidth + 2) return; e.preventDefault();
+    if (Z > 1.02) return; e.preventDefault();
     const now = Date.now(); if (now - wl < 650 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 8) return; wl = now;
     go(flipped + ((e.deltaY || e.deltaX) > 0 ? 1 : -1), true);
   }, { passive: false });
@@ -10448,7 +10481,7 @@ function pjBook(o){
   if (ro) ro.observe(view);
   const onRs = () => { clearTimeout(rT); rT = setTimeout(relayout, 120); };
   addEventListener("resize", onRs); addEventListener("orientationchange", onRs);
-  let lastK = ""; const chk = setInterval(() => { if (dead) return; if (o.place) o.place(); const k = view.clientWidth + "x" + view.clientHeight + "@" + (focus ? 50 : (o.safe ? Math.round(o.safe()) : 0)); if (k !== lastK) { lastK = k; relayout(); } }, 400);
+  let lastK = ""; const chk = setInterval(() => { if (dead) return; if (o.place) o.place(); const k = view.clientWidth + "x" + view.clientHeight + "@" + (focus ? 50 : (o.safe ? Math.round(o.safe()) : 0)); if (k !== lastK) { lastK = k; relayout(); } }, 800);
   if (o.place) o.place();
   { const st0 = o.start || 0; build(0); if (st0 > 0 && n > 1) setTimeout(() => { if (!dead) go(target(st0), true); }, 450); }
   return {
@@ -10457,7 +10490,7 @@ function pjBook(o){
     zoom(d){ setZ(d === 0 ? 1 : d > 0 ? Z * 1.2 : Z / 1.2); },
     cur: curPage, relayout,
     refill(){ filled.clear(); ensure(); },
-    destroy(){ dead = true; gen++; timers.forEach(clearTimeout); clearTimeout(rT); clearTimeout(infoT); clearInterval(clkT); clearInterval(chk); if (focus && o.onFocus) o.onFocus(false); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onRs); removeEventListener("orientationchange", onRs); host.remove(); }
+    destroy(){ dead = true; gen++; timers.forEach(clearTimeout); clearTimeout(rT); clearTimeout(infoT); clearInterval(clkT); clearInterval(chk); clearTimeout(enT); if (focus && o.onFocus) o.onFocus(false); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onRs); removeEventListener("orientationchange", onRs); host.remove(); }
   };
 }
 
@@ -10502,7 +10535,7 @@ function pjBook(o){
       host: el, n: list.length, pw: 600, ph: 826, bg: "#fffefb", start: map(k), rescale: false,
       place: () => { el.style.top = "0px"; el.style.bottom = inset() + "px"; },
       safe: () => { const nb = document.querySelector(".hm-nb"); return nb ? Math.max(0, nb.getBoundingClientRect().bottom + 4) : 0; },
-      fill: (i, c) => { const src = list[i], cl = src.cloneNode(true); cl.style.height = ""; c.replaceChildren(cl); },
+      fill: (i, c) => { const src = list[i], cl = src.cloneNode(true); cl.style.height = ""; cl.dataset.bvi = i; c.replaceChildren(cl); },
       drop: (i, c) => c.replaceChildren(),
       label: (l, r) => { const a = nm(l), b = nm(r), nums = [a, b].filter(x => x && /^\d+$/.test(x)); const t = [a, b].filter(Boolean); if (!t.length) return ""; return (nums.length === t.length ? (t.length > 1 ? "Pages " + t.join("\u2013") : "Page " + t[0]) : t.join(" \u00b7 ")) + (body > 0 && nums.length ? " / " + body : ""); },
       onPage: p => { const pl = document.querySelectorAll("#bkPanel .bk-pi"), oi = unmap(p); pl.forEach((b, i) => b.classList.toggle("on", i === oi)); },
@@ -10511,7 +10544,7 @@ function pjBook(o){
       onEscape: () => exit()
     });
     lifted = []; document.querySelectorAll(".wstrip,#widget,#toprow,#layoutbar,.hm-nb").forEach(e => { const cs = getComputedStyle(e); if (cs.display === "none") return; lifted.push([e, e.style.position, e.style.zIndex]); if (cs.position === "static") e.style.position = "relative"; if ((parseInt(cs.zIndex) || 0) < 30) e.style.zIndex = 30; });
-    BV = { api, el, host, go: i => api.goto(map(i)), unmap, pgs };
+    BV = { api, el, host, go: i => api.goto(map(i)), unmap, pgs, list };
     const nb = document.querySelector(".hm-nb"); if (nb && window.ResizeObserver) { ro = new ResizeObserver(() => api.relayout()); ro.observe(nb); }
     poll = setInterval(() => { if (!BV) return; if (!document.body.contains(BV.host) || document.documentElement.dataset.pg !== "explain") exit(true); }, 600);
     paint();
@@ -10527,6 +10560,7 @@ function pjBook(o){
   }
   function toggle(){ if (BV) exit(); else enter(); }
   const z0 = window.bkZoom; window.bkZoom = d => { if (BV) return BV.api.zoom(d); return z0 && z0(d); };
+  window.bvNotesPage = i => (BV && BV.list[i]) || null;
   window.bvNotesGo = i => { if (!BV) return false; BV.go(i); return true; };
   window.bvNotesRefresh = () => { if (BV) BV.api.refill(); };
 })();
