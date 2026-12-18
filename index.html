@@ -3343,7 +3343,7 @@ async function readBook(id){
     bvOn = true; r.classList.add("bv-on"); bvBtn.classList.add("on"); bvBtn.innerHTML = IC_SCROLL; bvBtn.title = "Scroll view"; body.scrollTop = 0;
     const host = document.createElement("div"), d0 = dims[0]; wrap.appendChild(host);
     bvApi = pjBook({
-      host, n: N, pw: d0[0], ph: d0[1], bg: "#fff", start: cur, rescale: true,
+      host, n: N, pw: d0[0], ph: d0[1], bg: "#fff", start: cur, rescale: true, readKey: "pdf:" + b.id,
       place: () => {
         const wr = wrap.getBoundingClientRect(); let bot = 0;
         const nv = document.querySelector("nav"); if (nv) { const cs = getComputedStyle(nv); if (cs.position === "fixed" && cs.display !== "none") { const nr = nv.getBoundingClientRect(); if (nr.height && nr.top > innerHeight * 0.5) bot = Math.max(0, wr.bottom - nr.top + 8); } }
@@ -10174,7 +10174,7 @@ html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{paddin
       if (Math.abs(d) > 0.5) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
     }
   }
-  window.pjFocusToggle = () => { sync(); if (reading()) toggle(innerWidth / 2, innerHeight / 2); };
+  window.pjFocusToggle = () => { sync(); if (reading() && !document.querySelector(".bv-host")) toggle(innerWidth / 2, innerHeight / 2); };
 
   const hasSel = () => { const s = getSelection(); return !!s && !s.isCollapsed && String(s).trim().length > 0; };
   let st = null, last = -1e9, mt = 0;
@@ -10188,7 +10188,7 @@ html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{paddin
   addEventListener("pointerup", e => {
     const s = st; st = null;
     if (!s || e.pointerId !== s.id || s.mv || s.sel || e.timeStamp - s.t > 450 || performance.now() - (window.__pjPinchT || 0) < 500) return;   /* a drag, a scroll, a text selection or a long press is not a tap */
-    sync(); if (!reading()) return;
+    sync(); if (!reading() || document.querySelector(".bv-host")) return;   /* book view: only the double tap switches focus */
     const t = e.target; if (!(t instanceof Element) || t.closest(SKIP) || vis(OVERLAYS)) return;
     if (t.scrollHeight > t.clientHeight + 1 && e.clientX > t.getBoundingClientRect().left + t.clientWidth) return;   /* the scrollbar */
     if (e.clientX >= root.clientWidth) return;
@@ -10275,10 +10275,22 @@ html .bk-stage .bk-page:not(.bk-first) .bk-hd{margin-bottom:16px!important}
 .bv-lb{display:inline-flex;align-items:center;justify-content:center;min-width:130px;height:42px;box-sizing:border-box;padding:0 18px;text-align:center;border-radius:999px;font:700 .82rem var(--head,Arial,sans-serif);white-space:nowrap}
 .bv-info{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;height:42px;box-sizing:border-box;padding:0 18px;border-radius:999px;width:min(540px,calc(100% - 24px));cursor:pointer;font:700 .82rem var(--head,Arial,sans-serif);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);border:1px solid var(--pg-edge,rgba(128,128,128,.35));background:var(--pg-bg,rgba(255,255,255,.28));box-shadow:var(--pg-sh,0 4px 16px rgba(0,0,0,.18));color:var(--ink)}
 .bv-info[hidden]{display:none}
-.bv-pbar{flex:1;height:7px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
+.bv-pbar{flex:1 1 auto;min-width:20px;height:7px;border-radius:99px;background:rgba(128,128,128,.3);overflow:hidden}
 .bv-pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2FB67C,#4C8DFF);transition:width .4s}
-.bv-pc{min-width:40px;text-align:right}
-.bv-dt{white-space:nowrap;opacity:.9}
+.bv-info{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;gap:10px!important;cursor:default}
+.bv-p{display:inline-flex;align-items:center;height:42px;box-sizing:border-box;padding:0 16px;border-radius:999px;white-space:nowrap;-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);border:1px solid var(--pg-edge,rgba(128,128,128,.35));background:var(--pg-bg,rgba(255,255,255,.28));box-shadow:var(--pg-sh,0 4px 16px rgba(0,0,0,.18));color:var(--ink)}
+.bv-when{gap:8px;flex:none}.bv-rd{flex:none}
+.bv-mid{flex:1 1 auto;min-width:0;gap:10px}
+.bv-pc{min-width:40px;text-align:right;flex:none}
+.bv-dt,.bv-tm,.bv-wk,.bv-rd{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.bv-tm{opacity:.85}
+.bv-info[hidden]{display:none!important}
+.bv-info{transition:width .5s ease}
+.bv-sel{position:absolute;z-index:3;pointer-events:none;overflow:hidden}
+.bv-sel i{position:absolute;background:rgba(76,141,255,.34);border-radius:3px;mix-blend-mode:multiply;box-shadow:0 0 0 1px rgba(76,141,255,.45)}
+html body .bv-host ::selection{background:rgba(76,141,255,.2)}
+@media(max-width:640px){.bv-info{gap:6px!important;font-size:.72rem}.bv-p{padding:0 10px}.bv-when{gap:6px}.bv-wk{display:none}.bv-pc{min-width:30px}}
+@media(max-width:400px){.bv-dt{display:none}}
 
 /* PDF viewer: while the book is open the scrolling pages, calendar strip and progress bar step aside; the bar stays */
 #docReader.bv-on .pd-pg,#docReader.bv-on .wstrip,#docReader.bv-on #pdR{display:none!important}
@@ -10293,7 +10305,10 @@ html body #docReader .pd-pg::after{content:"";position:absolute;left:7%;right:7%
 /* one tap: widgets away, progress bar in their place */
 html.bv-focus :is(.hm-nb,.wstrip,#widget,#toprow,#layoutbar){display:none!important}
 #docReader.bv-focus :is(.pd-top,.pd-sbox){display:none!important}
-.bv-info{width:min(1008px,calc(100% - 48px))}
+.bv-info{width:min(560px,calc(100% - 24px));gap:8px!important}
+.bv-p{height:34px;padding:0 12px;font-size:.76rem}
+.bv-pbar{height:6px}
+.bv-rd{gap:6px}.bv-rd i{font-style:normal}.bv-rd svg{flex:none}
 .bv-anim .bv-sc{transition:transform .45s ease}
 .bv-anim .bv-fit{transition:width .45s ease,height .45s ease}
 
@@ -10313,7 +10328,7 @@ function pjBook(o){
   host.classList.add("bv-host");
   host.style.setProperty("--bvbg", o.bg || "#fff");
   host.innerHTML = '<div class="bv-view" tabindex="-1"><div class="bv-fit"><div class="bv-sc"><div class="bv-pr"><div class="bv-bk bv-stage"></div></div></div></div></div>' +
-    '<div class="bv-info" hidden><span class="bv-dt"></span><span class="bv-pbar"><i></i></span><b class="bv-pc"></b></div><div class="bv-bar"><button type="button" class="bv-nb" data-a="prev" aria-label="Previous page" title="Previous page">' + CH + '</button><span class="bv-lb"></span><button type="button" class="bv-nb" data-a="next" aria-label="Next page" title="Next page">' + CN + '</button></div>';
+    '<div class="bv-info" hidden><span class="bv-p bv-when"><span class="bv-wk"></span><span class="bv-dt"></span><span class="bv-tm"></span></span><span class="bv-p bv-mid"><span class="bv-pbar"><i></i></span><b class="bv-pc"></b></span><span class="bv-p bv-rd hm-rt" role="timer" title="Time reading today"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><i>00:00</i></span></div><div class="bv-bar"><button type="button" class="bv-nb" data-a="prev" aria-label="Previous page" title="Previous page">' + CH + '</button><span class="bv-lb"></span><button type="button" class="bv-nb" data-a="next" aria-label="Next page" title="Next page">' + CN + '</button></div>';
   const view = host.querySelector(".bv-view"), fit = host.querySelector(".bv-fit"), sc = host.querySelector(".bv-sc"), pr = host.querySelector(".bv-pr"),
         bk = host.querySelector(".bv-bk"), lab = host.querySelector(".bv-lb"), info = host.querySelector(".bv-info"), bPrev = host.querySelector('[data-a="prev"]'), bNext = host.querySelector('[data-a="next"]');
   let spread = true, L = 0, flipped = 0, Z = 1, S = 1, gen = 0, dead = false, zc = 0, lastFill = 0, built = false;
@@ -10358,11 +10373,66 @@ function pjBook(o){
     if (o.label) t = o.label(sh[0], sh[1]); else { const a = sh[0] >= 0 ? sh[0] + 1 : 0, b = sh[1] >= 0 ? sh[1] + 1 : 0; t = (a && b ? "Pages " + a + "\u2013" + b : "Page " + (a || b)) + " / " + n; }
     lab.textContent = t;
   }
+  /* reading time: counts while the book is open, the screen is on and you are still turning pages / touching it; kept per book in your saved data */
+  let rdKey = o.readKey || "", rdLoc = 0, lastAct = Date.now(), rdT = 0, rdN = 0;
+  const rdMap = () => { try { if (typeof store === "undefined" || (typeof RO !== "undefined" && RO)) return null; return (store.readTime = store.readTime || {}); } catch (e) { return null; } };
+  const rdGet = () => { const m = rdMap(); return m && rdKey ? (m[rdKey] || 0) : rdLoc; };
+  const rdSave = () => { try { if (rdMap() && typeof persist === "function") persist(); } catch (e) {} };
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => host.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  rdT = setInterval(() => {
+    if (dead || document.hidden || Date.now() - lastAct > 300000) return;
+    const m = rdMap(); if (m && rdKey) m[rdKey] = (m[rdKey] || 0) + 5; else rdLoc += 5;
+    if (++rdN % 6 === 0) rdSave();
+    if (focus) paintInfo();
+  }, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) rdSave(); });
   let infoT = 0, firstShown = false, focus = false;
+  /* the progress bar is exactly as wide as the book on screen (two pages open, one page when the cover / back is closed) */
+  function sizeInfo(){
+    const vw = view.clientWidth, one = !spread || flipped === 0 || flipped === L, w = (one ? pw : 2 * pw) * S;
+    info.style.setProperty("width", Math.round(Math.min(vw - 24, Math.max(340, w))) + "px", "important");
+  }
+  /* selection: always show WHERE you are selecting. The pages are 3D leaves, so the browser's own highlight can vanish; this draws it on top (viewer and notes, mouse and touch). It also stays while the sticky-note box is open. */
+  const selOv = document.createElement("div"); selOv.className = "bv-sel"; host.appendChild(selOv);
+  let selRaf = 0;
+  const selDone = () => { const g = getSelection(); return !g || !g.rangeCount || g.isCollapsed; };
+  const noteOpen = () => !!document.getElementById("snPopBg");
+  function selRects(){
+    const g = getSelection(); if (!g || !g.rangeCount || g.isCollapsed) return [];
+    const r = g.getRangeAt(0), ca = r.commonAncestorContainer, root = ca.nodeType === 1 ? ca : ca.parentNode;
+    if (!root || !view.contains(root)) return [];
+    const out = [], tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = tw.nextNode()) && out.length < 1500) {
+      if (!r.intersectsNode(n)) continue;
+      const a = n === r.startContainer ? r.startOffset : 0, b = n === r.endContainer ? r.endOffset : n.nodeValue.length;
+      if (b <= a || !n.nodeValue.slice(a, b).trim()) continue;
+      const rr = document.createRange(); rr.setStart(n, a); rr.setEnd(n, b);
+      for (const c of rr.getClientRects()) if (c.width > 1 && c.height > 1) out.push(c);
+    }
+    return out;
+  }
+  function paintSel(){
+    selRaf = 0; if (dead) return;
+    const rs = selRects();
+    if (!rs.length) { if (!(noteOpen() && selOv.firstChild)) selOv.replaceChildren(); return; }
+    const hr = host.getBoundingClientRect(), vr = view.getBoundingClientRect(), fr = document.createDocumentFragment();
+    selOv.style.cssText = "left:" + (vr.left - hr.left) + "px;top:" + (vr.top - hr.top) + "px;width:" + vr.width + "px;height:" + vr.height + "px";
+    rs.forEach(c => { const d = document.createElement("i"); d.style.cssText = "left:" + (c.left - vr.left) + "px;top:" + (c.top - vr.top) + "px;width:" + c.width + "px;height:" + c.height + "px"; fr.appendChild(d); });
+    selOv.replaceChildren(fr);
+  }
+  const paintSelSoon = () => { if (!selRaf) selRaf = requestAnimationFrame(paintSel); };
+  const onSelCh = () => paintSelSoon();
+  document.addEventListener("selectionchange", onSelCh);
+  view.addEventListener("scroll", paintSelSoon, { passive: true });
+  const selPoll = setInterval(() => { if (!dead && selOv.firstChild && selDone() && !noteOpen()) selOv.replaceChildren(); }, 300);
   function paintInfo(){
     const sh = pagesShown(), last = Math.max(sh[0], sh[1]) + 1, pc = Math.round(Math.min(1, last / Math.max(1, n)) * 100);
     info.querySelector(".bv-pc").textContent = pc + "%"; info.querySelector(".bv-pbar i").style.width = pc + "%";
-    const d = new Date(); info.querySelector(".bv-dt").textContent = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + " \u00b7 " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b([ap])\.?m\.?\b/gi, (m, c) => c.toUpperCase() + "M");
+    const d = new Date(), q = c => info.querySelector(c);
+    q(".bv-wk").textContent = d.toLocaleDateString("en-US", { weekday: "short" }) + ",";
+    q(".bv-dt").textContent = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    q(".bv-tm").textContent = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b([ap])\.?m\.?\b/gi, (m, c) => c.toUpperCase() + "M");
+    { const src = [...document.querySelectorAll(".hm-rt i")].find(x => !info.contains(x)), ti = q(".bv-rd i"); if (ti) { if (src) ti.textContent = src.textContent; else { const t = rdGet(); ti.textContent = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); } } }
   }
   let clkT = 0;
   /* one tap: the widgets above step away, the progress bar takes their place and stays; the book grows into the free room. Tap again and the widgets come back. */
@@ -10370,12 +10440,14 @@ function pjBook(o){
     if (on === focus) return; focus = on; clearInterval(clkT);
     host.classList.add("bv-anim"); setTimeout(() => host.classList.remove("bv-anim"), 600);
     if (o.onFocus) o.onFocus(on);
-    if (on) { paintInfo(); info.hidden = false; clkT = setInterval(paintInfo, 15000); } else info.hidden = true;
+    document.documentElement.classList.toggle("pj-focus", on);   /* one double tap hides the rails, menus and header too */
+    if (on) { paintInfo(); info.hidden = false; clkT = setInterval(paintInfo, 10000); } else info.hidden = true;
+    try { const g = getSelection(); if (g) g.removeAllRanges(); } catch (e) {}
     requestAnimationFrame(() => { relayout(); setTimeout(relayout, 120); });
   }
   const toggleInfo = () => setFocus(!focus);
   function state(d){
-    edges(); label(); paintInfo();
+    edges(); label(); paintInfo(); sizeInfo();
     bPrev.disabled = flipped <= 0; bNext.disabled = flipped >= maxFlip();
     ensure(d);
     if (o.onPage) { const sh = pagesShown(); o.onPage(curPage(), sh); }
@@ -10407,6 +10479,8 @@ function pjBook(o){
     const dir = t > flipped ? 1 : -1, cnt = Math.abs(t - flipped), inst = anim ? Math.max(0, cnt - 6) : cnt, ord = [];
     for (let k = 0; k < cnt; k++) ord.push(dir > 0 ? flipped + k : flipped - 1 - k);
     flipped = t;
+    try { const g = getSelection(); if (g && g.rangeCount && view.contains(g.anchorNode)) g.removeAllRanges(); } catch (e) {}
+    selOv.replaceChildren();
     /* the pages that fly past unseen are set in one go (one layout), only the last few really turn */
     const quick = ord.slice(0, inst);
     if (quick.length) {
@@ -10421,10 +10495,10 @@ function pjBook(o){
   }
   function layout(){
     view.classList.toggle("bv-z", Z > 1.02); if (Z <= 1.02) { view.scrollLeft = 0; view.scrollTop = 0; }
-    const sp = focus ? 50 : (o.safe ? Math.max(0, Math.round(o.safe())) : 0); view.style.paddingTop = sp + "px"; info.style.top = focus ? "8px" : (sp + 8) + "px";
+    const sp = focus ? 48 : (o.safe ? Math.max(0, Math.round(o.safe())) : 0); view.style.paddingTop = sp + "px"; info.style.top = focus ? "8px" : (sp + 8) + "px";
     const vw = view.clientWidth, vh = view.clientHeight - sp; if (!vw || vh < 50) return;
     const bw = spread ? 2 * pw : pw, f = Math.min((vw - 16) / bw, (vh - 12 - 50) / ph);
-    S = Math.max(0.05, f * Z);
+    S = Math.max(0.05, f * Z); sizeInfo(); paintSelSoon();
     fit.style.width = Math.ceil(bw * S) + "px"; fit.style.height = Math.ceil(ph * S) + "px";
     sc.style.width = bw + "px"; sc.style.height = ph + "px"; sc.style.transform = "scale(" + S + ")";
     pr.style.width = bw + "px"; pr.style.height = ph + "px";
@@ -10442,12 +10516,16 @@ function pjBook(o){
   let tp = null;
   view.addEventListener("pointerdown", e => { tp = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now(), tg: e.target, sel: selIn() } : null; });
   view.addEventListener("pointerup", e => {
-    const d = tp; tp = null; if (!d || d.sel || selIn() || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    const d = tp; tp = null; if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
     if (d.tg.closest && d.tg.closest("a,button,input,textarea,[contenteditable]")) return;
     const rc = view.getBoundingClientRect(), x = (e.clientX - rc.left) / Math.max(1, rc.width);
-    if (x < 0.25) go(flipped - 1, true); else if (x > 0.75) go(flipped + 1, true); else toggleInfo();
+    if (x >= 0.25 && x <= 0.75) { if (isDbl(e.clientX, e.clientY)) toggleInfo(); return; }
+    if (d.sel || selIn()) return;
+    if (x < 0.25) go(flipped - 1, true); else go(flipped + 1, true);
   });
-  info.addEventListener("click", () => setFocus(false));
+  /* full screen is a DOUBLE tap on the middle of the page (or on the bar). A single tap does nothing, so it never flashes on and off. */
+  let lastTap = null; const isDbl = (x, y) => { const n = Date.now(), d = lastTap && n - lastTap.t < 450 && Math.hypot(x - lastTap.x, y - lastTap.y) < 48; lastTap = d ? null : { t: n, x, y }; return !!d; };
+  info.addEventListener("pointerup", e => { if (e.isPrimary && isDbl(e.clientX, e.clientY)) setFocus(false); });
   let sx = 0, sy = 0, st = 0, pz = null;
   const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
@@ -10490,7 +10568,7 @@ function pjBook(o){
     zoom(d){ setZ(d === 0 ? 1 : d > 0 ? Z * 1.2 : Z / 1.2); },
     cur: curPage, relayout,
     refill(){ filled.clear(); ensure(); },
-    destroy(){ dead = true; gen++; timers.forEach(clearTimeout); clearTimeout(rT); clearTimeout(infoT); clearInterval(clkT); clearInterval(chk); clearTimeout(enT); if (focus && o.onFocus) o.onFocus(false); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onRs); removeEventListener("orientationchange", onRs); host.remove(); }
+    destroy(){ dead = true; gen++; timers.forEach(clearTimeout); clearTimeout(rT); clearTimeout(infoT); clearInterval(clkT); clearInterval(chk); clearInterval(rdT); rdSave(); clearTimeout(enT); if (focus) { if (o.onFocus) o.onFocus(false); document.documentElement.classList.remove("pj-focus"); } clearInterval(selPoll); cancelAnimationFrame(selRaf); document.removeEventListener("selectionchange", onSelCh); if (ro) ro.disconnect(); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", onRs); removeEventListener("orientationchange", onRs); host.remove(); }
   };
 }
 
@@ -10532,7 +10610,7 @@ function pjBook(o){
     window.scrollTo({ top: 0, behavior: "instant" }); host.classList.add("bv-hide");
     const nm = i => { if (i < 0 || i >= list.length) return null; const pg = list[i]; if (pg.classList.contains("bk-blank")) return null; if (pg.classList.contains("bk-first")) return "Cover"; const n = pg.querySelector(".bk-hd .pn"); if (n) return n.textContent.trim(); if (pg.classList.contains("bk-back")) return "End"; return "Contents"; };
     const api = pjBook({
-      host: el, n: list.length, pw: 600, ph: 826, bg: "#fffefb", start: map(k), rescale: false,
+      host: el, n: list.length, pw: 600, ph: 826, bg: "#fffefb", start: map(k), rescale: false, readKey: "note:" + ((typeof current === "function" && current() && current().id) || ""),
       place: () => { el.style.top = "0px"; el.style.bottom = inset() + "px"; },
       safe: () => { const nb = document.querySelector(".hm-nb"); return nb ? Math.max(0, nb.getBoundingClientRect().bottom + 4) : 0; },
       fill: (i, c) => { const src = list[i], cl = src.cloneNode(true); cl.style.height = ""; cl.dataset.bvi = i; c.replaceChildren(cl); },
