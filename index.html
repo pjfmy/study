@@ -1839,6 +1839,11 @@ html:not(#g) body .hm .hc-c>.hc-m{flex:0 0 100%;font-size:.72rem;color:var(--mut
 html[data-theme="dark"]:not(#g){--pg-bg:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base); --pg-bg-on:linear-gradient(rgba(255,255,255,.15),rgba(255,255,255,.15)),var(--g-base); --pg-edge:var(--g-edge); --pg-sh:var(--g-shadow),var(--g-hi)}
 html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base)!important; border-color:var(--g-edge)!important; box-shadow:var(--g-shadow),var(--g-hi)!important}
 </style>
+<style id="pj-words-css">
+/* never cut a word at the end of a line: the whole word moves to the next line */
+html body, html body :not(.tg-pat){-webkit-hyphens:none!important;hyphens:none!important;word-break:normal!important}
+html body .bv-fw .bv-view.bv-z{touch-action:pan-x pan-y!important}
+</style>
 </head>
 <body>
 <div class="app">
@@ -10590,13 +10595,14 @@ function pjBook(o){
       quick.forEach(idx => { const lf = leaves[idx]; if (lf) lf.style.transition = ""; });
     }
     ord.forEach((idx, k) => { if (k < inst) return; const d = (k - inst) * 110; if (d) timers.push(setTimeout(() => place(idx, dir > 0, true), d)); else place(idx, dir > 0, true); });
-    shift(); state(anim ? 450 : 0);
+    shift(); state(anim ? 450 : 0); if (fwMode) view.scrollTop = 0;   /* landscape: a new page starts at its top */
     timers.push(setTimeout(cull, 1100 + Math.max(0, cnt - inst) * 110));
     if (!anim) cull();
   }
   function layout(){
     { const ph = isPhone(); document.documentElement.classList.toggle("bv-ph", ph); document.documentElement.classList.toggle("bv-phland", ph && innerWidth > innerHeight); }
-    fwMode = isPhone() && view.clientWidth > view.clientHeight;   /* phone on its side: one page, as wide as the screen; slide a finger up and down the page, swipe sideways to turn it */
+    view.style.removeProperty("padding-bottom"); view.style.paddingTop = "0px";   /* clear the old turn's spacing before measuring */
+    fwMode = isPhone() && view.clientWidth > view.clientHeight; host.classList.remove("bv-phl");   /* landscape uses the same bottom bar as portrait */   /* phone on its side: one page, as wide as the screen; slide a finger up and down the page, swipe sideways to turn it */
     host.classList.toggle("bv-fw", fwMode);
     view.classList.toggle("bv-z", Z > 1.02); if (Z <= 1.02) { view.scrollLeft = 0; if (!fwMode) view.scrollTop = 0; }
     const phI = isPhone() && !focus;   /* phone: time, progress bar and page number stay on screen above the page */
@@ -10604,24 +10610,33 @@ function pjBook(o){
     if (phI && info.hidden) { paintInfo(); info.hidden = false; clearInterval(clkT); clkT = setInterval(paintInfo, 10000); } else if (!phI && !focus && !info.hidden) { info.hidden = true; clearInterval(clkT); }
     /* phone held upright: the page sits exactly half way between the progress bar and the page buttons */
     let top = sp, bot = 0;
+    const keep = view.scrollTop; view.style.marginTop = view.style.marginBottom = "";
     if (isPhone() && !fwMode && !info.hidden) {
       const vr = view.getBoundingClientRect(), bar = host.querySelector(".bv-bar").getBoundingClientRect();
       top = Math.max(0, Math.round(info.getBoundingClientRect().bottom - vr.top)); bot = Math.max(0, Math.round(vr.bottom - bar.top));
       view.style.paddingTop = top + "px"; view.style.setProperty("padding-bottom", bot + "px", "important");
     } else view.style.removeProperty("padding-bottom");
+    if (fwMode) {   /* phone sideways: the page scrolls only between the progress bar and the page buttons */
+      const vr = view.getBoundingClientRect(), bar = host.querySelector(".bv-bar").getBoundingClientRect();
+      const mt = info.hidden ? sp : Math.max(0, Math.round(info.getBoundingClientRect().bottom - vr.top) + 6), mb = Math.max(0, Math.round(vr.bottom - bar.top) + 4);
+      view.style.paddingTop = "0px"; view.style.marginTop = mt + "px"; view.style.marginBottom = mb + "px"; top = 0; bot = 0;
+    }
     const vw = view.clientWidth, vh = view.clientHeight - top - bot; if (!vw || vh < 50) return;
-    const ph0 = isPhone(), phl = ph0 && view.clientWidth > view.clientHeight; host.classList.toggle("bv-phl", phl);
+    const ph0 = isPhone(), phl = false;
     const pbt = phl ? 0 : 50, side = ph0 ? 6 : 16;
-    const bw = spread ? 2 * pw : pw, f = fwMode ? (vw - side) / bw : Math.min((vw - side) / bw, (vh - 12 - (bot ? 0 : pbt)) / ph);
+    const bw = spread ? 2 * pw : pw, f = fwMode ? Math.min(vw - side, Math.max(480, vw * 0.64)) / bw :   /* readable, but not the whole screen width */ Math.min((vw - side) / bw, (vh - 12 - (bot ? 0 : pbt)) / ph);
     S = Math.max(0.05, f * Z); host.style.setProperty("--bvs", S.toFixed(3)); sizeInfo(); paintSelSoon();
     fit.style.width = Math.ceil(bw * S) + "px"; fit.style.height = Math.ceil(ph * S) + "px";
     sc.style.width = bw + "px"; sc.style.height = ph + "px"; sc.style.transform = "none"; sc.style.zoom = S;   /* real-size text (zoom) instead of a scaled picture of it: crisp words at every page size */
     pr.style.width = bw + "px"; pr.style.height = ph + "px";
+    if (fwMode) view.scrollTop = keep;
     if (o.onZoom) o.onZoom(S);
     if (o.rescale && built && lastFill && (S > lastFill * 1.25 || S < lastFill * 0.55)) { filled.clear(); ensure(); }
   }
+  let wasLand = innerWidth > innerHeight;
   function relayout(){
     if (dead) return; if (o.place) o.place();
+    const land = innerWidth > innerHeight; if (land !== wasLand) { wasLand = land; Z = 1; }
     if (wantSpread() !== spread) { build(curPage()); return; }
     layout();
   }
@@ -10631,7 +10646,7 @@ function pjBook(o){
   let tp = null;
   view.addEventListener("pointerdown", e => { tp = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now(), tg: e.target, sel: selIn() } : null; });
   view.addEventListener("pointerup", e => {
-    const d = tp; tp = null; if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    const d = tp; tp = null; if (d && Z > 1.02 && e.pointerType === "touch" && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10 && Date.now() - d.t <= 600) { if (isDbl(e.clientX, e.clientY)) setZ(1); return; } if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
     if (d.tg.closest && d.tg.closest("a,button,input,textarea,[contenteditable],.sn-mark,.sn-pin")) return;
     const rc = view.getBoundingClientRect(), x = (e.clientX - rc.left) / Math.max(1, rc.width);
     if (x >= 0.25 && x <= 0.75) { if (isDbl(e.clientX, e.clientY)) toggleInfo(); return; }
@@ -10641,14 +10656,15 @@ function pjBook(o){
   /* full screen is a DOUBLE tap on the middle of the page (or on the bar). A single tap does nothing, so it never flashes on and off. */
   let lastTap = null; const isDbl = (x, y) => { const n = Date.now(), d = lastTap && n - lastTap.t < 450 && Math.hypot(x - lastTap.x, y - lastTap.y) < 48; lastTap = d ? null : { t: n, x, y }; return !!d; };
   info.addEventListener("pointerup", e => { if (e.isPrimary && isDbl(e.clientX, e.clientY)) setFocus(false); });
-  let sx = 0, sy = 0, st = 0, pz = null;
+  let sx = 0, sy = 0, st = 0, pz = null, eL0 = true, eR0 = true;
   const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
+  view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; eL0 = view.scrollLeft <= 2; eR0 = view.scrollLeft + view.clientWidth >= view.scrollWidth - 2; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
   view.addEventListener("touchmove", e => { if (pz && e.touches.length === 2) { e.preventDefault(); setZ(pz.z * pd(e.touches) / pz.d); } }, { passive: false });
   view.addEventListener("touchend", e => {
-    if (pz) { if (e.touches.length < 2) pz = null; return; }
-    if (!st || selIn() || Z > 1.02 || e.changedTouches.length !== 1) return;
+    if (pz) { if (e.touches.length < 2) { pz = null; if (Z < 1.15) setZ(1); } return; }   /* a small accidental pinch goes back to normal */
+    if (!st || selIn() || e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; st = 0;
+    if (Z > 1.02 && !(dx < 0 ? eR0 : eL0)) return;   /* zoomed: swipe moves the page first, and turns it at the edge */
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(flipped + (dx < 0 ? 1 : -1), true);
   }, { passive: true });
   let wl = 0;
