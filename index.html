@@ -3321,6 +3321,7 @@ async function readBook(id){
     const order = [], c0 = cur; for (let k = 0; k < N; k++) { if (c0 + k < N) order.push(c0 + k); if (k && c0 - k >= 0) order.push(c0 - k); }
     let n = 0;
     for (const i of order) {
+      while (bvOn && !dead) await new Promise(rs => setTimeout(rs, 500));   /* book view open: its pages get all the speed */
       if (dead) return; if (measured.has(i)) continue;
       try { setCrop(i, await measurePage(i)); } catch (e) { crop[i] = false; }
       measured.add(i); if (++n % 10 === 0) cropSave();
@@ -10601,10 +10602,17 @@ function pjBook(o){
     const phI = isPhone() && !focus;   /* phone: time, progress bar and page number stay on screen above the page */
     const sp0 = focus ? 48 : (o.safe ? Math.max(0, Math.round(o.safe())) : 0), sp = sp0 + (phI ? 50 : 0); view.style.paddingTop = sp + "px"; info.style.top = focus ? "8px" : (sp0 + 8) + "px";
     if (phI && info.hidden) { paintInfo(); info.hidden = false; clearInterval(clkT); clkT = setInterval(paintInfo, 10000); } else if (!phI && !focus && !info.hidden) { info.hidden = true; clearInterval(clkT); }
-    const vw = view.clientWidth, vh = view.clientHeight - sp; if (!vw || vh < 50) return;
+    /* phone held upright: the page sits exactly half way between the progress bar and the page buttons */
+    let top = sp, bot = 0;
+    if (isPhone() && !fwMode && !info.hidden) {
+      const vr = view.getBoundingClientRect(), bar = host.querySelector(".bv-bar").getBoundingClientRect();
+      top = Math.max(0, Math.round(info.getBoundingClientRect().bottom - vr.top)); bot = Math.max(0, Math.round(vr.bottom - bar.top));
+      view.style.paddingTop = top + "px"; view.style.setProperty("padding-bottom", bot + "px", "important");
+    } else view.style.removeProperty("padding-bottom");
+    const vw = view.clientWidth, vh = view.clientHeight - top - bot; if (!vw || vh < 50) return;
     const ph0 = isPhone(), phl = ph0 && view.clientWidth > view.clientHeight; host.classList.toggle("bv-phl", phl);
     const pbt = phl ? 0 : 50, side = ph0 ? 6 : 16;
-    const bw = spread ? 2 * pw : pw, f = fwMode ? (vw - side) / bw : Math.min((vw - side) / bw, (vh - 12 - pbt) / ph);
+    const bw = spread ? 2 * pw : pw, f = fwMode ? (vw - side) / bw : Math.min((vw - side) / bw, (vh - 12 - (bot ? 0 : pbt)) / ph);
     S = Math.max(0.05, f * Z); host.style.setProperty("--bvs", S.toFixed(3)); sizeInfo(); paintSelSoon();
     fit.style.width = Math.ceil(bw * S) + "px"; fit.style.height = Math.ceil(ph * S) + "px";
     sc.style.width = bw + "px"; sc.style.height = ph + "px"; sc.style.transform = "none"; sc.style.zoom = S;   /* real-size text (zoom) instead of a scaled picture of it: crisp words at every page size */
@@ -10668,7 +10676,7 @@ function pjBook(o){
   addEventListener("resize", onRs); addEventListener("orientationchange", onRs);
   let lastK = ""; const chk = setInterval(() => { if (dead || !host.isConnected) return; if (o.place) o.place(); const k = view.clientWidth + "x" + view.clientHeight + "@" + (focus ? 50 : (o.safe ? Math.round(o.safe()) : 0)); if (k !== lastK) { lastK = k; relayout(); } }, 800);
   if (o.place) o.place();
-  { const st0 = o.start || 0; build(0); if (st0 > 0 && n > 1) setTimeout(() => { if (!dead) go(target(st0), true); }, 450); }
+  build(o.start || 0);   /* opens straight on your page: no flipping through from the cover */
   return {
     goto(p, anim){ go(target(p), anim !== false); },
     next(){ go(flipped + 1, true); }, prev(){ go(flipped - 1, true); },
@@ -11120,6 +11128,55 @@ ul[data-todo]>li[data-done="1"]{text-decoration:line-through;opacity:.6}
     const anchor = nb.querySelector("#snBkBtn"); if (anchor) nb.insertBefore(b, anchor); else nb.appendChild(b);
   }
   const base = window.renderExplain; if (typeof base === "function") window.renderExplain = function () { const r = base.apply(this, arguments); try { decorate(); } catch (e) {} return r; };
+})();
+</script>
+<style id="pj-full-css">
+/* ===== FULL SCREEN button: in the top row of Home and folders ===== */
+html:not(#g) body button#pjFs.pjfs-in{flex:none!important;min-width:0!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer}
+
+/* ===== PHONE ONLY (book view) ===== */
+/* page buttons sit above the phone's navigation bar */
+html.bv-ph:not(#g) body .bv-host.bv-fc .bv-bar,html.bv-ph:not(#g) body #docReader .bv-host .bv-bar{bottom:calc(4px + max(env(safe-area-inset-bottom,0px),24px))!important}
+/* progress pill exactly in the middle: the date and timer columns get the same width */
+html.bv-ph:not(#g) body .bv-host .bv-info:not([hidden]){display:grid!important;grid-template-columns:132px minmax(0,1fr) 132px}
+html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
+@media(max-width:400px){html.bv-ph:not(#g) body .bv-host .bv-info:not([hidden]){grid-template-columns:88px minmax(0,1fr) 88px}}
+</style>
+<script id="pj-full-js">
+(function(){
+  if (window.__pjFull) return; window.__pjFull = 1;
+  const d = document, root = d.documentElement;
+  const ask = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!ask) return;   /* iPhone Safari cannot do full screen for web pages, so no button there */
+  const now = () => d.fullscreenElement || d.webkitFullscreenElement;
+  const svg = p => '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
+  let b = d.getElementById("pjFs"); if (b) b.remove();
+  b = d.createElement("button"); b.type = "button"; b.id = "pjFs";
+  const paint = () => {
+    const on = !!now();
+    b.innerHTML = svg(on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
+    b.title = on ? "Exit full screen" : "Full screen"; b.setAttribute("aria-label", b.title);
+  };
+  b.onclick = () => {
+    try {
+      const r = now() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : ask.call(root);
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) {}
+  };
+  d.addEventListener("fullscreenchange", paint); d.addEventListener("webkitfullscreenchange", paint);
+  paint();
+  /* Home and folders: the button sits in the top row, right after Add. Other screens: no button. */
+  const home = () => {
+    const row = [...d.querySelectorAll(".hm-top")].find(x => x.getClientRects().length);
+    if (!row) { b.remove(); return; }
+    const add = row.querySelector(".hm-btn.pri"), q = row.querySelector(".hm-search");
+    if (b.parentNode !== row) { b.className = "hm-btn pjfs-in"; row.insertBefore(b, q); }
+    const h = (add || q).offsetHeight; if (h && (b.offsetWidth !== h || b.offsetHeight !== h)) b.style.cssText = "width:" + h + "px!important;height:" + h + "px!important";
+  };
+  let due = 0; const later = () => { if (!due) due = requestAnimationFrame(() => { due = 0; home(); }); };
+  new MutationObserver(later).observe(d.body, { childList: true, subtree: true });
+  new MutationObserver(later).observe(root, { attributes: true, attributeFilter: ["data-pg"] });
+  addEventListener("resize", later); home();
 })();
 </script>
 </body>
