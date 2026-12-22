@@ -11153,6 +11153,8 @@ html:not(#g) body button#pjFs.pjfs-in{flex:none!important;min-width:0!important;
 /* ===== PHONE ONLY (book view) ===== */
 /* page buttons sit above the phone's navigation bar */
 html.bv-ph:not(#g) body .bv-host.bv-fc .bv-bar,html.bv-ph:not(#g) body #docReader .bv-host .bv-bar{bottom:calc(4px + max(env(safe-area-inset-bottom,0px),24px))!important}
+/* a phone on its side shows the same short date as upright (no weekday) */
+html.bv-ph:not(#g) body .bv-info .bv-wk{display:none!important}
 /* progress pill exactly in the middle: the date and timer columns get the same width */
 html.bv-ph:not(#g) body .bv-host .bv-info:not([hidden]){display:grid!important;grid-template-columns:132px minmax(0,1fr) 132px}
 html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
