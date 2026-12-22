@@ -1844,6 +1844,18 @@ html[data-theme="dark"]:not(#g) body .notesact .btn{background:linear-gradient(v
 html body, html body :not(.tg-pat){-webkit-hyphens:none!important;hyphens:none!important;word-break:normal!important}
 html body .bv-fw .bv-view.bv-z{touch-action:pan-x pan-y!important}
 </style>
+<style id="pj-pomo-header">
+/* Pomodoro: header above the timer (auto-hides like other pages), no navigation bar */
+html[data-pg="pomodoro"] body nav{display:none!important}
+html[data-pg="pomodoro"] body #layoutbar.layoutbar{z-index:99991!important}
+/* no close button where the header never hides (touch and narrow screens) */
+html.ah-off[data-pg="pomodoro"] body #pj2 button.ic.x{display:none!important}
+@media (max-width:600px){ html[data-pg="pomodoro"] body #pj2 button.ic.x{display:none!important} }
+</style>
+<script>
+/* a mouse click leaves focus on the header button, which would hold the header open: release it */
+document.addEventListener("click", function (e) { var b = e.detail && e.target.closest && e.target.closest("#pomoBtn"); if (b) b.blur(); });
+</script>
 </head>
 <body>
 <div class="app">
@@ -6576,16 +6588,17 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   const spent = r => r.spent + (r.paused ? 0 : Date.now() - r.t0);
   const pct = r => Math.min(100, spent(r) / (r.planned * 60000) * 100);
 
-  function beep() {
-    try {
-      const a = new (window.AudioContext || window.webkitAudioContext)();
-      [0, .3, .6].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination);
-        g.gain.setValueAtTime(.001, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.25, a.currentTime + d + .02); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .22);
-        o.start(a.currentTime + d); o.stop(a.currentTime + d + .25); });
-      setTimeout(() => { try { a.close(); } catch (e) {} }, 1500);
-    } catch (e) {}
+  let ac = null, again = 0;
+  const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); } catch (e) {} return ac; };
+  const hush = () => { clearInterval(again); again = 0; };
+  ["pointerdown", "keydown"].forEach(n => addEventListener(n, () => { audio(); hush(); }, true));
+  function chime() {
+    const a = audio(); if (a) [[1047, 0], [1319, .16], [1568, .32], [2093, .55]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + d; o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.35, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + .6); o.start(t); o.stop(t + .65); });
     try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
   }
+  /* break over: keep reminding every 4 s (8 times at most) until a tap or key press */
+  function beep(remind) { hush(); chime(); if (!remind) return; let n = 1; again = setInterval(() => { chime(); if (++n >= 8) hush(); }, 4000); }
   function toast(t) {
     const old = document.querySelector(".pm-toast"); if (old) old.remove();
     const d = document.createElement("div"); d.className = "pm-toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d);
@@ -6729,10 +6742,10 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
     const mins = to === "focus" ? r.focus : to === "long" ? (r.long || AUTO.long) : r.brk, now = Date.now();
     Object.assign(r, { phase: to, planned: mins, start: now, t0: now, spent: 0, end: now + mins * 60000, paused: false, left: 0 });
     persist(true);
-    if (!skipped) { beep(); toast(to === "focus" ? "Break is over. Focus time!" : "Focus finished. " + PHN[to] + ": " + mins + " min."); }
+    if (!skipped) beep(to === "focus");
     paint();
   }
-  function tick() { const r = run(); if (!r) return; if (!r.paused && r.end - Date.now() <= 0) { const was = r.phase; nextPhase(false); const n = run(); if (n) { if (set().longOff && n.phase === "long") { n.phase = "brk"; n.planned = n.brk; } n.paused = true; n.spent = 0; n.left = n.planned * 60000; persist(true); paint(); } if (window.pjPomoDone) window.pjPomoDone(was); return; } live(); }
+  function tick() { const r = run(); if (!r) return; if (!r.paused && r.end - Date.now() <= 0) { const was = r.phase; nextPhase(false); const n = run(); if (n) { if (set().longOff && n.phase === "long") { n.phase = "brk"; n.planned = n.brk; n.end = n.start + n.brk * 60000; persist(true); paint(); } } if (window.pjPomoDone) window.pjPomoDone(was, n && n.phase); return; } live(); }
 
   let prevPage = "studying";
   window.pomoToggle = function () { if (page === "pomodoro") return window.pomoClose(); prevPage = page; go("pomodoro"); };
@@ -11197,13 +11210,16 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
 #pj2m .u b{display:block;position:relative;min-width:34px;padding:1px 2px;border-radius:5px;background:#161616;font:700 22px/1.3 "Oswald","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif}
 #pj2m .u b::after{z-index:3;content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#050505}
 #pj2m .u small{display:block;font-size:8px;letter-spacing:.12em;color:#aaa}
-#pj2m#pj2m.red{background:#c62828;font-size:16px}#pj2m#pj2m.green{background:#1b7f4b;font-size:16px}`;
+#pj2n{position:fixed;z-index:100002;box-sizing:border-box;width:128px;height:54px;display:flex;gap:4px;padding:7px 8px 5px;border-radius:14px;background:rgba(20,20,20,.75);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 20px rgba(0,0,0,.4);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .25s,transform .25s,visibility .25s;pointer-events:none}
+#pj2n.in{opacity:1;visibility:visible;transform:none}
+#pj2n b{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:5px;background:#161616;font:700 15px/1 "Oswald","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif;text-transform:uppercase}
+#pj2n .red{color:#ff5252}#pj2n .green{color:#3ddc84}`;
   document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap">');
   document.head.insertAdjacentHTML("beforeend", "<style>" + css + "</style>");
   const box = document.createElement("div"), mini = document.createElement("button");
   box.id = "pj2"; mini.id = "pj2m"; document.body.append(box, mini);
   const N = { focus: ["Pomodoro", "focus", 25, 180], brk: ["Short break", "brk", 5, 60], long: ["Long break", "long", 15, 90] };
-  let dismissed = false, msg = null, last = "", lock = null;
+  let dismissed = false, last = "", lock = null;
   const P = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", reset: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4", skip: "M6 5l9 7-9 7zM18 5v14", min: "M4 4h16v16H4zM12 12h5v5h-5z", close: "M6 6l12 12M18 6L6 18" };
   const mm = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
   const half = (c, n) => `<i class="${c}"><s>${n}</s></i>`;
@@ -11222,14 +11238,26 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   const ic = (a, k, name, cls) => `<button type="button" data-a="${a}" class="ic ${cls || ""}" aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24"><path d="${P[k]}"/></svg></button>`;
   window.pjOpenPomo = () => { dismissed = false; draw(); };
   window.renderPomodoro = () => { const v = target("pomodoro"); if (v) v.innerHTML = '<p style="text-align:center;padding:40px"><button type="button" onclick="pjOpenPomo()">Open timer</button></p>'; };
-  window.pjPomoDone = was => { msg = was === "focus" ? ["red", "Focus finished. Start break"] : ["green", "Break finished. Start focus"]; setTimeout(() => { msg = null; draw(); }, 7000); draw(); };
+  const note = document.createElement("div"); note.id = "pj2n"; note.setAttribute("role", "status"); document.body.append(note);
+  let hideT = 0;
+  window.pjPomoDone = (was, next) => {
+    if (!next) return;
+    note.innerHTML = `<b class="red">${was === "focus" ? "Focus" : "Break"}</b><b class="green">${next === "focus" ? "Focus" : "Break"}</b>`;
+    note.classList.add("in"); clearTimeout(hideT); hideT = setTimeout(() => note.classList.remove("in"), 8000); draw();
+  };
+  function placeNote() {
+    if (mini.style.display !== "none" && mini.offsetWidth) Object.assign(note.style, { width: mini.offsetWidth + "px", height: mini.offsetHeight + "px" });
+    const h = note.offsetHeight, w = note.offsetWidth; const bar = document.getElementById("layoutbar"); let x = (innerWidth - w) / 2, y = Math.max(12, (bar ? bar.getBoundingClientRect().bottom : 0) + 8);
+    if (mini.style.display !== "none") { const q = mini.getBoundingClientRect(); x = q.left + (q.width - w) / 2; y = q.bottom + 8; if (y + h > innerHeight - 4) y = q.top - h - 8; }
+    Object.assign(note.style, { left: Math.max(8, Math.min(innerWidth - w - 8, x)) + "px", top: Math.max(8, y) + "px" });
+  }
   function draw() {
     const r = store.pomoRun, st = store.pomoSet || {}, on = !!target("pomodoro");
     if (!on) dismissed = false;
     const big = on && !dismissed, sel = N[st.sel] ? st.sel : "focus";
     const ms = r ? (r.paused ? r.left : r.end - Date.now()) : (st[sel] || N[sel][2]) * 60000, time = mm(ms);
     const host = document.fullscreenElement && document.fullscreenElement !== document.documentElement ? document.fullscreenElement : document.body;
-    if (mini.parentNode !== host) host.append(box, mini);
+    if (mini.parentNode !== host) host.append(box, mini, note);
     box.style.display = big ? "flex" : "none";
     if (big) {
       const fresh = r && r.paused && !r.spent;
@@ -11237,15 +11265,15 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
       if (key !== last) {
         last = key; box.className = r ? "clock" : "";
         box.innerHTML = r
-          ? ic("min", "min", "Small timer", "x") + `<div>${N[r.phase][0]} &middot; Set ${(Math.max(1, r.round) - 1) % r.every + 1} of ${r.every}</div><div class="t"></div><div class="row">` + ic("pause", r.paused ? "play" : "pause", r.paused ? "Start" : "Pause") + ic("stop", "reset", "Reset") + ic("skip", "skip", "Skip") + "</div>"
+          ? ic("min", "min", "Small timer", "x") + `<div>${N[r.phase][0]}</div><div class="t"></div><div class="row">` + ic("pause", r.paused ? "play" : "pause", r.paused ? "Start" : "Pause") + ic("stop", "reset", "Reset") + ic("skip", "skip", "Skip") + "</div>"
           : ic("close", "close", "Close", "x") + `<div class="row">` + Object.keys(N).map(k => btn("sel:" + k, N[k][0], k === sel ? "on" : "")).join("") + `</div><div class="t"></div><div class="row">` + ic("start", "play", "Start") + ic("reset", "reset", "Reset") + `</div><div class="opts">` + Object.keys(N).map(k => `<label>${N[k][0]}<input type="number" inputmode="numeric" data-k="${k}" min="1" max="${N[k][3]}" value="${st[k] || N[k][2]}"></label>`).join("") + `<label>Sessions<input type="number" inputmode="numeric" data-k="rounds" min="1" max="12" value="${st.rounds || 4}"></label></div>`;
       }
       flip(box.querySelector(".t"), ms);
     } else last = "";
-    const show = msg || (r && !big);
-    mini.style.display = show ? "block" : "none"; mini.className = msg ? msg[0] : ""; if (msg) { if (mini.textContent !== msg[1]) mini.textContent = msg[1]; }
-    else { if (!mini.querySelector(".mc")) mini.innerHTML = '<div class="mc"></div>'; flip(mini.firstChild, ms); }
-    if (show) place();
+    const show = r && !big;
+    mini.style.display = show ? "block" : "none";
+    if (show) { if (!mini.querySelector(".mc")) mini.innerHTML = '<div class="mc"></div>'; flip(mini.firstChild, ms); place(); }
+    placeNote();
     const awake = big && r && !r.paused && !document.hidden;
     if (awake && !lock && navigator.wakeLock) { lock = 1; navigator.wakeLock.request("screen").then(l => { lock = l; l.addEventListener("release", () => lock = null); }).catch(() => lock = null); }
     else if (!awake && lock && lock.release) lock.release();
