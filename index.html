@@ -1802,11 +1802,10 @@ html:not(#g) body .flash .face,html[data-theme="dark"]:not(#g) body .flash .face
   html:not(#g) body .layoutbar#layoutbar,html.ah-off:not(#g) body .layoutbar#layoutbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;min-height:0!important}
   html body #layoutbar .brand{order:0;margin:0;flex:none}
   html body #layoutbar .clock{order:1;flex:1 1 0;min-width:0;margin:0!important;white-space:normal;text-align:center;font-size:.8rem;white-space:nowrap;line-height:1.3;padding:0 2px}
-  html body #layoutbar #viewBtn{order:2}
+  html body #layoutbar #pjFs{order:2;flex:none}
   html body #layoutbar #pomoWrap{order:3;flex:none}
   html body #layoutbar .themes{order:4;flex:none}
   html body #layoutbar #loadPill:not([hidden]){order:0;flex:none;font-size:.72rem;padding:0 10px}
-  html body:not(:has(#main.splitmain)) #layoutbar #viewBtn{display:none!important}
   html:not(#g) body #layoutbar .hb,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;border:1px solid var(--pg-edge,var(--g-edge));background:var(--pg-bg,var(--g-chip));box-shadow:var(--pg-sh,var(--g-hi))}
   html:not(#g) body #layoutbar .hb svg,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn svg{width:19px;height:19px}
   html body #layoutbar #pomoBtn.here .pn{display:none}
@@ -2017,7 +2016,8 @@ const PARTNER = { home: "explain", explain: "quiz", cards: "explain", quiz: "exp
 let layout = Object.assign({ split: false, dir: "cols", size: 50, a: "home", b: "explain" }, store.layout || {});
 layout.dir = "cols";
 ["a", "b"].forEach(k => { if (!PAGES.some(x => x[0] === layout[k]) && !["game"].includes(layout[k]) || (RO && ["chapters", "saving"].includes(layout[k])) || (PHONE && layout[k] === "chapters")) layout[k] = k === "a" ? "home" : "explain"; });
-if (!layout.split) layout.a = "home";
+layout.split = false;   /* split view was removed */
+layout.a = "home";
 if (layout.a === layout.b) layout.b = PARTNER[layout.a];
 let active = "a";
 const TYPE_NAMES = { mcq: "Multiple choice", tf: "True / False", fill: "Fill in the blank", short: "Short answer" };
@@ -2349,15 +2349,13 @@ function renderLayout(){
 }
 function renderLayoutBar(){
   const th = store.theme || "light", ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const I = window.HB_ICONS = { full: ic('<rect x="3" y="4" width="18" height="16" rx="3"/>'), split: ic('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/>'),
+  const I = window.HB_ICONS = { 
     sun: ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), moon: ic('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>') };
   $("layoutbar").innerHTML = `<span class="brand">pjfmy</span><button class="btn small alt" id="loadPill" onclick="loadFromFile()" hidden>Load saved data</button><span class="clock" id="clock">${nowText()}</span>` +
-    `<button type="button" class="hb" id="viewBtn" title="View" aria-label="View" aria-haspopup="menu" onclick="hbView(event)">${layout.split ? I.split : I.full}</button>` +
     `<span class="themes"><button type="button" class="hb" id="modeBtn" title="Mode" aria-label="Mode" aria-haspopup="menu" onclick="hbMode(event)">${th === "light" ? I.sun : I.moon}</button></span>`;
 }
 const hbItem = (icon, name, on) => `<span class="mi">${icon}<span>${on ? "<strong>" + name + "</strong>" : name}</span></span>`;
 function hbOpen(e, items){ e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); hMenu(r.left, r.bottom + 8, items); }
-function hbView(e){ const I = window.HB_ICONS, one = !layout.split; hbOpen(e, [[hbItem(I.full, "Full", one), () => setLayout("single")], [hbItem(I.split, "Split", !one), () => setLayout("cols")]]); }
 function hbMode(e){ const I = window.HB_ICONS, l = (store.theme || "light") === "light"; hbOpen(e, [[hbItem(I.sun, "Light", l), () => setTheme("light")], [hbItem(I.moon, "Dark", !l), () => setTheme("dark")]]); }
 const SORT_N = { recent: "Recent", name: "Name", size: "Size", modified: "Date modified" };
 function hSortMenu(e){ e.stopPropagation(); const b = e.currentTarget, r = b.getBoundingClientRect();
@@ -3124,7 +3122,7 @@ async function readBook(id){
     const p = pgs[i], g = gen; if (p.done === g || zoomLive) return; p.done = g;
     try {
       const page = await pdf.getPage(i + 1); if (dead || g !== gen || p.done !== g) return;
-      const vc = page.getViewport({ scale }), dpr = Math.max(1, Math.min(Math.max(2, window.devicePixelRatio || 1), 3, Math.sqrt(16e6 / Math.max(1, vc.width * vc.height))))   /* PDF pages are drawn at 2x or more (full-HD sharp) on every screen */, vr = page.getViewport({ scale: scale * dpr });
+      const vc = page.getViewport({ scale }), dpr = Math.min(window.devicePixelRatio || 1, 3, Math.max(1, Math.sqrt(16e6 / Math.max(1, vc.width * vc.height))))   /* one bitmap pixel per screen pixel, so the browser does not shrink the picture */, vr = page.getViewport({ scale: scale * dpr });
       dims[i] = [vc.width / scale, vc.height / scale]; sizeEl(i);
       const cv = document.createElement("canvas"); cv.width = Math.floor(vr.width); cv.height = Math.floor(vr.height); cv.style.width = "100%"; cv.style.height = "100%";
       await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vr }).promise;
@@ -3371,7 +3369,7 @@ async function readBook(id){
       fill: async (i, el, pxs) => {
         const page = await pdf.getPage(i + 1); if (dead) return;
         const v0 = page.getViewport({ scale: 1 }), k = Math.min(d0[0] / v0.width, d0[1] / v0.height), cap = Math.sqrt(30e6 / Math.max(1, v0.width * v0.height));
-        const vp = page.getViewport({ scale: Math.min(k * pxs * 1.5, cap) }), cv = document.createElement("canvas");
+        const vp = page.getViewport({ scale: Math.min(k * pxs, cap) }), cv = document.createElement("canvas");
         cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = v0.width * k + "px"; cv.style.height = v0.height * k + "px";
         await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vp }).promise;
         if (dead) return;
@@ -9597,11 +9595,10 @@ body:not(:has(.bk-stage)) #bkPanel{display:none}
   html:not(#g) body .layoutbar#layoutbar,html.ah-off:not(#g) body .layoutbar#layoutbar{position:sticky;top:8px;left:auto;transform:none;width:auto;max-width:none;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:58px;margin:0 0 14px;padding:8px 9px 8px 18px;box-sizing:border-box;border-radius:999px;border:1px solid var(--g-edge);background:var(--g-bar);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-shadow),var(--g-hi)}
   html body #layoutbar .brand{order:0;margin:0;flex:none}
   html body #layoutbar .clock{order:1;flex:1 1 0;min-width:0;margin:0!important;white-space:normal;text-align:center;font-size:.68rem;line-height:1.3;padding:0 2px}
-  html body #layoutbar #viewBtn{order:2}
+  html body #layoutbar #pjFs{order:2;flex:none}
   html body #layoutbar #pomoWrap{order:3;flex:none}
   html body #layoutbar .themes{order:4;flex:none}
   html body #layoutbar #loadPill:not([hidden]){order:0;flex:none;font-size:.72rem;padding:0 10px}
-  html body:not(:has(#main.splitmain)) #layoutbar #viewBtn{display:none}
   html:not(#g) body #layoutbar .hb,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn{width:42px;height:42px;min-width:42px;padding:0;border-radius:50%;border:1px solid var(--pg-edge,var(--g-edge));background:var(--pg-bg,var(--g-chip));box-shadow:var(--pg-sh,var(--g-hi))}
   html:not(#g) body #layoutbar .hb svg,html:not(#g) body #layoutbar .pomowrap > button#pomoBtn svg{width:19px;height:19px}
   html body #layoutbar #pomoBtn.here .pn{display:none}
@@ -10426,7 +10423,7 @@ html.bv-phland .bv-phl .bv-bar,html.bv-phland .bv-host.bv-phl .bv-bar{align-item
    Spread (two pages) on wide screens, one page on narrow ones. The cover opens, pages turn,
    the last page closes the book again. Pages are filled in lazily, so long books stay light. */
 function pjBook(o){
-  const host = o.host, pw = o.pw, ph = o.ph, n = o.n, dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+  const host = o.host, pw = o.pw, ph = o.ph, n = o.n, dpr = Math.min(3, window.devicePixelRatio || 1);
   const CH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
   const CN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   host.classList.add("bv-host");
@@ -10644,7 +10641,7 @@ function pjBook(o){
     pr.style.width = bw + "px"; pr.style.height = ph + "px";
     if (fwMode) view.scrollTop = keep;
     if (o.onZoom) o.onZoom(S);
-    if (o.rescale && built && lastFill && (S > lastFill * 1.25 || S < lastFill * 0.55)) { filled.clear(); ensure(); }
+    if (o.rescale && built && lastFill && Math.abs(S / lastFill - 1) > 0.01) { filled.clear(); ensure(150); }
   }
   let wasLand = innerWidth > innerHeight;
   function relayout(){
@@ -11160,8 +11157,8 @@ ul[data-todo]>li[data-done="1"]{text-decoration:line-through;opacity:.6}
 })();
 </script>
 <style id="pj-full-css">
-/* ===== FULL SCREEN button: in the top row of Home and folders ===== */
-html:not(#g) body button#pjFs.pjfs-in{flex:none!important;min-width:0!important;padding:0!important;border-radius:50%!important;display:inline-flex!important;align-items:center;justify-content:center;cursor:pointer}
+/* ===== FULL SCREEN button: in the header ===== */
+html:not(#g) body #layoutbar button#pjFs{cursor:pointer}
 
 /* ===== PHONE ONLY (book view) ===== */
 /* page buttons sit above the phone's navigation bar */
@@ -11324,18 +11321,14 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   };
   d.addEventListener("fullscreenchange", paint); d.addEventListener("webkitfullscreenchange", paint);
   paint();
-  /* Home and folders: the button sits in the top row, right after Add. Other screens: no button. */
-  const home = () => {
-    const row = [...d.querySelectorAll(".hm-top")].find(x => x.getClientRects().length);
-    if (!row) { b.remove(); return; }
-    const add = row.querySelector(".hm-btn.pri"), q = row.querySelector(".hm-search");
-    if (b.parentNode !== row) { b.className = "hm-btn pjfs-in"; row.insertBefore(b, q); }
-    const h = (add || q).offsetHeight; if (h && (b.offsetWidth !== h || b.offsetHeight !== h)) b.style.cssText = "width:" + h + "px!important;height:" + h + "px!important";
+  /* The button sits in the header. The header is redrawn often, so put it back each time. */
+  b.className = "hb";
+  const place = () => {
+    const bar = d.getElementById("layoutbar"); if (!bar || b.parentNode === bar) return;
+    bar.insertBefore(b, bar.querySelector("#pomoWrap, .themes"));
   };
-  let due = 0; const later = () => { if (!due) due = requestAnimationFrame(() => { due = 0; home(); }); };
-  new MutationObserver(later).observe(d.body, { childList: true, subtree: true });
-  new MutationObserver(later).observe(root, { attributes: true, attributeFilter: ["data-pg"] });
-  addEventListener("resize", later); home();
+  new MutationObserver(place).observe(d.body, { childList: true, subtree: true });
+  place();
 })();
 </script>
 </body>
