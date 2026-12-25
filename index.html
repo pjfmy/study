@@ -2945,7 +2945,7 @@ const bdb = (mode, fn, quiet) => bdbRaw(mode, fn, quiet).then(r => Array.isArray
 
 let pendingBook = null, drPdfUrl = "";
 const isPdf = f => /\.pdf$/i.test(f.name || "") || f.type === "application/pdf";
-const bkSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const bkSize = b => !b ? "0 KB" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 function pickBookFile(inp){
   const f = inp.files[0]; inp.value = ""; if (!f) return;
   if (!isPdf(f)) { alert("Choose a PDF file. Only PDF files can be uploaded here."); return; }
@@ -11396,8 +11396,11 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
       const k = m.getFullYear() * 10000 + (m.getMonth() + 1) * 100 + n, ok = (s.all[k] || 0) >= GOAL, v = ok ? "met" : s.rest[k] ? "rest" : "";
       cells += `<button type="button" class="pjd ${v}${k === today ? " now" : ""}${k === sel ? " sel" : ""}" data-pj="day" data-k="${k}"${k > today ? " disabled" : ""} aria-label="${dateOf(k).toDateString()}">${v ? `<i>${ok ? "🔥" : "💤"}</i>` : ""}${n}</button>`;
     }
-    return `<div class="pjh"><div><h2>Study streak: ${s.run} day${s.run === 1 ? "" : "s"}</h2><small>Best: ${s.best} · Today: ${Math.floor(s.sec / 60)} / 25 min</small></div>
-      <div class="pjnav"><button type="button" data-pj="prev" aria-label="Previous month">‹</button><b>${m.toLocaleDateString([], { month: "long", year: "numeric" })}</b><button type="button" data-pj="next" aria-label="Next month">›</button></div></div>
+    const mins = Math.floor(s.sec / 60), met = s.sec >= GOAL;
+    const hint = met ? "Today is done ✓" : s.run ? (25 - mins) + " min left today to keep your streak" : (25 - mins) + " min today starts a new streak";
+    return `<div class="pjtop"><div><small class="pjk">Study streak</small><div class="pjbig">🔥 ${s.run} <span>day${s.run === 1 ? "" : "s"}</span></div></div><div class="pjbest"><small class="pjk">Best</small><b>${s.best}</b></div></div>
+      <div class="pjbar fire"><i style="width:${Math.min(100, Math.round(s.sec / GOAL * 100))}%"></i></div><p class="pjhint">${hint}</p>
+      <div class="pjh"><div class="pjnav"><button type="button" data-pj="prev" aria-label="Previous month">‹</button><b>${m.toLocaleDateString([], { month: "long", year: "numeric" })}</b><button type="button" data-pj="next" aria-label="Next month">›</button></div></div>
       <div class="pjgrid">${cells}</div><small>Tap a date to see what you did. 🔥 25 min or more · 💤 rest day</small>`;
   }
   function dayHtml(k){
@@ -11409,11 +11412,11 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     try { window.histItems("all").filter(x => x.kind !== "pomo" && x.n > 0 && on(x.t)).forEach(x => rows.push([x.label || "Quiz", x.chapter || "", x.ok + "/" + x.n])); } catch (e) {}
     const v = sec >= GOAL ? "🔥" : s.rest[k] ? "💤" : "📅";
     return `<div class="pjn-top"><span class="pjn-ic">${v}</span><div><b>${dateOf(k).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</b>
-      <small>${Math.floor(sec / 60)} of 25 min${sec >= GOAL ? " · streak day" : s.rest[k] ? " · rest day" : ""}</small></div><button type="button" data-pj="close" aria-label="Close">×</button></div>
+      <small>${Math.floor(sec / 60)} of 25 min${sec >= GOAL ? " · streak day" : s.rest[k] ? " · rest day" : ""}</small></div></div>
       ${rows.length ? `<table><thead><tr><th>Type</th><th>What you did</th><th>Time / score</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table>` : "<p>Nothing recorded on this date.</p>"}`;
   }
   const shut = () => { if (note) { note.remove(); note = null; } };
-  const unpick = () => { sel = 0; places(calc()); };
+  const unpick = () => { sel = key(Date.now()); places(calc()); };
   function show(html){ shut(); note = d.createElement("div"); note.className = "pjn"; note.setAttribute("role", "dialog"); note.innerHTML = html; d.body.appendChild(note); }
   function places(s){
     const host = pg && pg.querySelector(".pjpg");
@@ -11440,7 +11443,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   }
   /* the streak has its own full page; X goes back to wherever you were */
   function openStreak(k, pick){
-    sel = pick ? k : 0; month = new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, 1, 12);
+    sel = k; month = new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, 1, 12);
     shut();
     if (!pg) {
       pg = d.createElement("div"); pg.id = "pjStreakPage"; pg.setAttribute("role", "dialog"); pg.setAttribute("aria-label", "Study streak");
@@ -11463,7 +11466,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     else if (a === "exit") leave();
     else { const m = month || new Date(); month = new Date(m.getFullYear(), m.getMonth() + (a === "next" ? 1 : -1), 1, 12); places(calc()); }
   }, true);
-  d.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (note) shut(); else if (sel) unpick(); else leave(); });
+  d.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (note) shut(); else if (sel && sel !== key(Date.now())) unpick(); else leave(); });
   /* a notification when today's goal is reached */
   function celebrate(s){
     const k = key(Date.now()); if (s.sec < GOAL || store.streakToast === k) return;
@@ -11617,7 +11620,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   }, true);
   d.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   function paint(){
-    const n = String(list().filter(e => e.date <= day(0) && !snoozed(e)).length || "");
+    window.pjBellCount = () => list().filter(e => e.date <= day(0) && !snoozed(e)).length + (window.pjUnread ? window.pjUnread() : 0); const n = String((list().filter(e => e.date <= day(0) && !snoozed(e)).length + (window.pjUnread ? window.pjUnread() : 0)) || "");
     d.querySelectorAll("[data-bell] i").forEach(i => { if (i.textContent !== n) i.textContent = n; });
     remind();
   }
@@ -11728,6 +11731,294 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   css.textContent += "@media (min-width:601px){html body #pjBellPage,html[data-theme=light] body #pjBellPage{background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%)}#pjScrim{background:rgba(0,0,0,.22)}html[data-theme=light] #pjScrim{background:rgba(39,50,74,.10)}}";
   d.head.appendChild(css);
   setInterval(paint, 2000); paint();
+})();
+</script>
+<script id="pj-inbox-week-js">
+/* message inbox (kept until you mark it read) + study week numbering */
+(function(){
+  const d = document, KEY = "pjfmy-inbox";
+  let box = []; try { box = JSON.parse(localStorage.getItem(KEY) || "[]"); if (!Array.isArray(box)) box = []; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(box)); } catch (e) {} };
+  window.pjUnread = () => box.length;
+  function add(text, go){
+    text = String(text || "").replace(/\s+/g, " ").trim(); if (!text) return null;
+    if (!go && /^Moved to Trash:/.test(text)) go = { k: "trash", title: text.slice(15).trim() };
+    if (box[0] && box[0].text === text && Date.now() - box[0].t < 2000) return box[0];
+    if (go && go.k !== "trash") box = box.filter(m => !(m.go && m.go.k === go.k && m.go.id === go.id));   /* one unread message per item */
+    const m = { id: Date.now() + Math.random().toString(36).slice(2, 7), t: Date.now(), text, go: go || null };
+    box.unshift(m); box = box.slice(0, 200); save(); drawInbox(); badge(); return m;
+  }
+  /* the same top pop-up as a reminder */
+  const today = () => new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  function popup(text, go){
+    let host = d.getElementById("pjUndo");
+    if (!host) { host = d.createElement("div"); host.id = "pjUndo"; host.setAttribute("aria-live", "polite"); d.body.appendChild(host); }
+    const t = d.createElement("div"); t.className = "tr-toast"; t.dataset.own = "1"; t.dataset.d = today();
+    t.innerHTML = "<span>" + esc(text) + '</span><button type="button" class="btn small" aria-label="Dismiss">\u00d7</button>';
+    t.onclick = e => { t.remove(); if (!e.target.closest("button") && go) openTarget(go); };
+    host.appendChild(t); while (host.children.length > 3) host.firstChild.remove(); setTimeout(() => t.remove(), 7000);
+  }
+  const tell = (text, to) => { add(text, to); popup(text, to); };
+  function openTarget(to){
+    const x = d.querySelector("#pjBellPage .pjx"); if (x) x.click();
+    const trash = async title => {
+      await window.openTrash();
+      const e = (store.trash || []).slice().reverse().find(y => y.title === title); if (!e) return;
+      setTimeout(() => { const r = d.querySelector('.tr-row[data-id="' + e.id + '"]'); if (r) { r.classList.add("pj-hit"); r.scrollIntoView({ block: "center" }); } }, 300);
+    };
+    if (to.k === "trash") return trash(to.title);
+    if (to.k === "streak") { if (!d.getElementById("pjStreakPage")) d.getElementById("pjStreak").click(); return; }
+    if (to.k === "e") { const e = store.events.find(y => y.id === to.id); if (!e) return; go("calendar"); return calPick(e.date); }
+    if (to.k === "f") { if (!hFolderById(to.id)) return trash(to.title); go("home"); return hGoF(to.id); }
+    if (to.k === "c") { if (!store.custom.some(y => y.id === to.id)) return trash(to.title); go("home"); hMoved = false; return hOpen("c", to.id); }
+    if (to.k === "b") { if (!hItems.some(y => y.id === to.id)) return trash(to.title); go("home"); hMoved = false; return hOpen("b", to.id); }
+  }
+  const nativeAlert = window.alert.bind(window);
+  window.alert = m => { if (/could not|do not|password/i.test(String(m))) { add(m); nativeAlert(m); } else tell(String(m)); };
+  function grab(n){
+    const all = (n.matches(".pm-toast,.pjtoast,.tr-toast,.pjn") ? [n] : []).concat([...n.querySelectorAll(".pm-toast,.pjtoast,.tr-toast")]);
+    all.forEach(x => {
+      if (x.dataset.own) return;
+      if (x.matches(".pjn")) { const t = x.querySelector(".pjn-top>div"); if (t && x.querySelector(".pjn-go")) { const msg = "\ud83d\udd25 " + [...t.children].map(c => c.textContent).join(": "); x.remove(); tell(msg, { k: "streak", id: "today" }); } return; }
+      x.dataset.d = today();
+      if (x.matches(".pjtoast")) { const mid = d.createElement("span"); mid.append(...[...x.childNodes].filter(n => n.nodeName !== "BUTTON")); x.prepend(mid); }
+      const c = x.cloneNode(true); c.querySelectorAll("button,svg").forEach(b => b.remove());
+      const m = add(c.textContent);
+      if (m && m.go) x.addEventListener("click", e => { if (!e.target.closest("button")) { x.remove(); openTarget(m.go); } });
+    });
+  }
+
+  /* notes, folders, files and plans: say when one is created or edited */
+  const known = new Map(), pending = new Map(); let ready = false;
+  const clean = o => JSON.stringify(o, (k, v) => k === "seen" || k === "done" || k === "snooze" ? undefined : v);
+  function snapshot(){
+    const out = new Map(), put = (k, id, title, sig, what) => out.set(k + id, { k, id, title: title || "Untitled", sig, what });
+    (store.custom || []).forEach(c => put("c", c.id, plain(c.title), [c.title, c.updated, c.version, c.folder].join("|"), "note"));
+    (store.folders || []).forEach(f => put("f", f.id, f.name || f.title, clean(f), "folder"));
+    (store.events || []).forEach(e => put("e", e.id, e.title, clean(e), "plan"));
+    if (hLoaded) hItems.forEach(b => put("b", b.id, b.title, [b.title, b.folder || ""].join("|"), b.kind === "image" ? "image" : "PDF"));
+    return out;
+  }
+  let booksSeen = false;
+  function track(){
+    const now = snapshot();
+    if (!ready || RO) { now.forEach((v, k) => known.set(k, v.sig)); return; }
+    if (!booksSeen && hLoaded) { booksSeen = true; now.forEach((v, k) => { if (v.k === "b") known.set(k, v.sig); }); }
+    const fresh = [];
+    now.forEach((v, k) => {
+      const old = known.get(k);
+      if (old === v.sig) return;
+      known.set(k, v.sig);
+      if (old === undefined) fresh.push(v); else if (!pending.has(k) || !pending.get(k).created) pending.set(k, { v, at: Date.now() }); else pending.get(k).v = v, pending.get(k).at = Date.now();
+    });
+    if (fresh.length > 5) tell(fresh.length + " items added");
+    else fresh.forEach(v => pending.set(v.k + v.id, { v, at: Date.now(), created: true }));
+    /* wait until you have finished writing */
+    const busy = window.__qnOpen || page === "chapters";
+    pending.forEach((p, k) => {
+      if (busy || Date.now() - p.at < 1500) return;
+      pending.delete(k); const v = now.get(k); if (!v) return;
+      tell((p.created ? "Created " : "Edited ") + v.what + ": " + v.title, { k: v.k, id: v.id, title: v.title });
+    });
+  }
+  setTimeout(() => { hLoad().catch(() => {}).then(() => { track(); ready = true; setInterval(track, 700); }); }, 2500);
+  function badge(){
+    if (!window.pjBellCount) return;
+    const n = String(window.pjBellCount() || "");
+    d.querySelectorAll("[data-bell] i").forEach(i => { if (i.textContent !== n) i.textContent = n; });
+  }
+  function drawInbox(){
+    const host = d.querySelector("#pjBellPage .pjpg"); if (!host) return;
+    let s = host.querySelector("#pjInbox");
+    const sig = box.map(m => m.id).join();
+    if (s && s.dataset.sig === sig) return;
+    if (!s) { s = d.createElement("section"); s.id = "pjInbox"; host.querySelector("h1").after(s); }
+    s.dataset.sig = sig; s.hidden = !box.length;
+    s.innerHTML = `<div class="pjm-head"><h2>Messages (${box.length})</h2><button type="button" class="btn small" data-readall>Mark all read</button></div>` +
+      box.map(m => `<div class="pjm"><div ${m.go ? `class="pjm-go" role="button" tabindex="0" data-open="${m.id}"` : ""}><strong>${esc(m.text)}</strong><small>${new Date(m.t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></div>${m.go ? `<button type="button" class="btn small" data-open="${m.id}">Open</button>` : ""}<button type="button" class="btn small" data-read="${m.id}">Read</button></div>`).join("");
+    s.onclick = e => {
+      e.stopPropagation();
+      const op = e.target.closest("[data-open]");
+      if (op) { const m = box.find(x => x.id === op.dataset.open); if (!m) return; box = box.filter(x => x !== m); save(); drawInbox(); badge(); return openTarget(m.go); }
+      const one = e.target.closest("[data-read]");
+      if (one) box = box.filter(m => m.id !== one.dataset.read); else if (e.target.closest("[data-readall]")) box = []; else return;
+      save(); drawInbox(); badge();
+    };
+    [...host.querySelectorAll("section:not(#pjInbox)")].forEach(x => { if (x.textContent.trim() === "Nothing to do.") x.hidden = !!box.length; });
+  }
+
+  /* ---- study week ---- */
+  const DAY = 864e5;
+  const monday = s => { const x = new Date(s + "T12:00"); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+  const sem = () => store.semester && store.semester.start ? store.semester : null;
+  function weekOf(date){
+    const s = sem(); if (!s) return null;
+    const a = monday(s.start), b = monday(date); if (b < a) return null;
+    const breaks = (s.breaks || []).map(x => monday(x).getTime());
+    let n = 0;
+    for (const w = new Date(a); w <= b; w.setDate(w.getDate() + 7)) {
+      const off = breaks.includes(w.getTime()); if (!off) n++;
+      if (n > s.weeks) return null;
+      if (w.getTime() === b.getTime()) return off ? "Break" : n;
+    }
+    return null;
+  }
+  function hoursByWeek(){
+    const key = t => { const x = new Date(t); return ymd(x); }, pomo = {}, read = {}, all = {};
+    (store.pomoLog || []).forEach(e => { const k = key(e.t); pomo[k] = (pomo[k] || 0) + (e.min || 0) * 60; });
+    const fromNum = n => { const s = String(n); return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6); };
+    (store.readLog || []).forEach(e => { const k = e.d ? fromNum(e.d) : key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
+    const log = {}; Object.entries(store.streakLog || {}).forEach(([k, v]) => { log[fromNum(k)] = v; });
+    [pomo, read, log].forEach(o => Object.keys(o).forEach(k => { all[k] = Math.max(all[k] || 0, o[k]); }));
+    const out = {}; Object.keys(all).forEach(k => { const w = weekOf(k); if (w !== null) { const id = w === "Break" ? "Break " + ymd(monday(k)) : w; out[id] = (out[id] || 0) + all[k]; } });
+    return out;
+  }
+  const change = f => { const s = store.semester = store.semester || { start: "", weeks: 14, breaks: [] }; f(s); persist(); renderWidget(); dirty = false; panel(true); };
+  const nice = x => x.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const full = x => x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const plus = (x, n) => { const y = new Date(x); y.setDate(y.getDate() + n); return y; };
+  const goodDate = v => /^20\d\d-\d\d-\d\d$/.test(v);
+  function allWeeks(){
+    const s = sem(), out = []; if (!s) return out;
+    for (let w = monday(s.start), n = 0, g = 0; n < s.weeks && g < 80; w = plus(w, 7), g++) {
+      const id = ymd(w), off = (s.breaks || []).includes(id); if (!off) n++;
+      out.push({ id, from: w, to: plus(w, 6), off, n: off ? null : n });
+    }
+    return out;
+  }
+  let semOpen = false, dirty = false, picked = "", err = "";
+  function panel(force){
+    const host = d.querySelector("#pjStreakPage .pjpg"); if (!host || !host.querySelector("#pjStreakHist")) return;
+    const s = sem() || { start: "", weeks: 14, breaks: [] }, raw = store.semester || s, h = sem() ? hoursByWeek() : {};
+    let c = host.querySelector("#pjSem");
+    if (!c) { c = d.createElement("div"); c.id = "pjSem"; c.className = "card"; host.appendChild(c); dirty = false; picked = ""; err = ""; force = true; }
+    if (!force && dirty) return;                       /* never redraw while you are typing */
+    const list = allWeeks(), cur = ymd(monday(todayStr())), here = list.find(w => w.id === cur);
+    const sec = w => h[w.off ? "Break " + w.id : w.n] || 0, name = w => w.off ? "Break week" : "Week " + w.n;
+    const shown = list.find(w => w.id === picked) || here;
+    let head = "Study weeks", line = "Enter the date your semester starts, then press Save.";
+    if (list.length) {
+      if (here) head = here.off ? "Today: break week" : "Today: week " + here.n + " of " + s.weeks;
+      else head = list[0].from > new Date() ? "Semester not started" : "Semester finished";
+      line = "Semester: " + full(list[0].from) + " to " + full(list[list.length - 1].to) + ". A new week starts every Monday. Tap a week to see its dates.";
+    }
+    const top = Math.max(3600, ...list.map(sec)), done = list.filter(w => w.id < cur && !w.off).length + (here && !here.off ? 1 : 0);
+    const left = here ? s.weeks - done : 0, end = list.length ? full(list[list.length - 1].to) : "";
+    const big = !list.length ? "Set up" : here ? (here.off ? "Break" : "Week " + here.n + " <span>of " + s.weeks + "</span>") : list[0].from > new Date() ? "Not started" : "Finished";
+    const sub = !list.length ? "Pick your first day of class, then press Save." : here ? (left ? left + " study week" + (left === 1 ? "" : "s") + " to go" : "Last study week") + " \u00b7 ends " + end : list[0].from > new Date() ? "Starts " + full(list[0].from) : "Ended " + end;
+    const bars = list.map(w => `<button type="button" class="pjc${w.off ? " off" : ""}${w.id === cur ? " now" : ""}${w.id < cur ? " past" : ""}${shown && w.id === shown.id ? " sel" : ""}" data-w="${w.id}" aria-label="${name(w)}, ${nice(w.from)}, ${(sec(w) / 3600).toFixed(1)} hours"><span><i style="height:${Math.round(sec(w) / top * 100)}%"></i></span><b>${w.off ? "B" : w.n}</b></button>`).join("");
+    const info = shown ? `<div class="pjstats"><div><small>${name(shown)}</small><b>${nice(shown.from)} \u2013 ${nice(shown.to)}</b></div><div><small>Studied</small><b>${(sec(shown) / 3600).toFixed(1)} h</b></div></div>` : "";
+    const html = `<small class="pjk">Semester</small><div class="pjbig">${big}</div><div class="pjbar"><i style="width:${list.length ? Math.round(done / s.weeks * 100) : 0}%"></i></div><p class="pjhint">${sub}</p>
+      ${list.length ? `<div class="pjlabel">Hours each week \u00b7 tap a week</div><div class="pjchart">${bars}</div>${info}` : ""}
+      <details${semOpen || !s.start ? " open" : ""}><summary>${s.start ? "Edit semester" : "Semester settings"}</summary>
+      <div class="pjs-row"><label>Semester starts<input type="date" data-s="start" min="2000-01-01" max="2099-12-31" value="${s.start}"></label><label>Number of study weeks<input type="number" data-s="weeks" min="1" max="52" value="${raw.weeks || 14}"></label><button type="button" class="btn small" data-save>Save</button></div>
+      <div class="pjs-row"><label>Break from<input type="date" data-s="from" min="2000-01-01" max="2099-12-31"></label><label>Break to<input type="date" data-s="to" min="2000-01-01" max="2099-12-31"></label><button type="button" class="btn small" data-addbreak>Add break</button></div>
+      ${err ? `<p class="msg err">${err}</p>` : ""}
+      <div class="pjs-breaks">${(raw.breaks || []).map(b => `<button type="button" class="btn small" data-unbreak="${b}" title="Remove">Break week ${nice(monday(b))} to ${nice(plus(monday(b), 6))} \u00d7</button>`).join("")}</div></details>`;
+    if (!force && c.dataset.h === html) return;
+    c.dataset.h = html; c.innerHTML = html;
+    if (RO) c.querySelectorAll("input,[data-save],[data-addbreak],[data-unbreak]").forEach(x => x.disabled = true);
+    c.querySelector("details").addEventListener("toggle", e => { semOpen = e.target.open; });
+    c.oninput = () => { dirty = true; semOpen = true; };
+    c.onclick = e => {
+      const val = k => c.querySelector('[data-s="' + k + '"]').value;
+      const w = e.target.closest("[data-w]"), un = e.target.closest("[data-unbreak]");
+      if (w) { picked = w.dataset.w; dirty = false; return panel(true); }
+      const fail = m => { err = m; let p = c.querySelector(".msg.err"); if (!p) { p = d.createElement("p"); p.className = "msg err"; c.querySelector(".pjs-breaks").before(p); } p.textContent = m; };
+      if (e.target.closest("[data-save]")) {
+        const start = val("start"); if (!goodDate(start)) return fail("Enter the full start date, with a 4-digit year.");
+        err = ""; semOpen = false; picked = ""; return change(s => { s.start = start; s.weeks = Math.min(52, Math.max(1, parseInt(val("weeks"), 10) || 14)); });
+      }
+      if (e.target.closest("[data-addbreak]")) {
+        const a = val("from"), b = val("to") || a; if (!goodDate(a) || !goodDate(b) || b < a) return fail("Choose the first and last day of the break.");
+        if ((monday(b) - monday(a)) / DAY > 140) return fail("That break is longer than 20 weeks. Check the years.");
+        err = ""; semOpen = true; return change(s => { const set = new Set(s.breaks || []); for (let m = monday(a); m <= monday(b); m = plus(m, 7)) set.add(ymd(m)); s.breaks = [...set].sort(); });
+      }
+      if (un) { semOpen = true; change(s => { s.breaks = s.breaks.filter(x => x !== un.dataset.unbreak); }); }
+    };
+  }
+  /* week numbers down the left of the streak calendar, and on the day you tap */
+  const fromNum = n => { const t = String(n); return t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6); };
+  const label = w => w === null ? "" : w === "Break" ? "Brk" : "W" + w;
+  function streakWeeks(){
+    const g = d.querySelector("#pjStreakHist .pjgrid");
+    if (g) {
+      const stamp = JSON.stringify(sem() || 0);
+      if (g.dataset.w !== stamp) {
+        g.querySelectorAll(".pjwk").forEach(x => x.remove()); g.classList.toggle("wk", !!sem()); g.dataset.w = stamp;
+        if (sem()) {
+          const cells = [...g.children];
+          for (let i = 0; i < cells.length; i += 7) {
+            const b = cells.slice(i, i + 7).find(x => x.dataset.k), t = d.createElement("small"); t.className = "pjwk";
+            t.textContent = i === 0 ? "Wk" : b ? label(weekOf(fromNum(b.dataset.k))) : "";
+            g.insertBefore(t, cells[i]);
+          }
+        }
+      }
+    }
+    const day = d.querySelector("#pjDay .pjn-top>div"), on = d.querySelector("#pjStreakHist .pjd.sel");
+    if (day && on && sem() && !day.querySelector(".pjdw")) {
+      const w = weekOf(fromNum(on.dataset.k)), t = d.createElement("small"); t.className = "pjdw";
+      t.textContent = w === null ? "Outside the semester" : w === "Break" ? "Break week" : "Study week " + w + " of " + sem().weeks; day.appendChild(t);
+    }
+  }
+  function top(){
+    const w = d.getElementById("widget"); if (!w || !w.firstElementChild) return;
+    const n = weekOf(todayStr()), text = n === null ? "" : n === "Break" ? "Break week" : "Week " + n + " of " + sem().weeks;
+    const first = w.querySelector(".wmin > :first-child") || w.firstElementChild;
+    let t = w.querySelector(".pjwknow");
+    if (!text) { if (t) t.remove(); return; }
+    if (!t) { t = d.createElement("small"); t.className = "pjwknow"; first.after(t); }
+    if (t.textContent !== text) t.textContent = text;
+  }
+  new MutationObserver(list => {
+    list.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) grab(n); }));
+    drawInbox(); badge(); panel(); streakWeeks(); top();
+  }).observe(d.body, { childList: true, subtree: true });
+
+  const css = d.createElement("style");
+  css.textContent = `.pjm-head,.pjm{display:flex;gap:10px;align-items:center;justify-content:space-between}.pjm{border-top:1px solid var(--line);padding:10px 0}.pjm strong{display:block;font-size:.9rem;overflow-wrap:anywhere}.pjm>div{min-width:0}
+  .pjwknow{white-space:nowrap;opacity:.7;font:600 .75rem var(--head)}
+  .pjs-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}.pjs-row label{display:flex;flex-direction:column;gap:4px;font:600 .85rem var(--head)}.pjs-row input{padding:8px 12px;border:1px solid var(--line);border-radius:12px}.pjs-breaks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  html:not(#g):not(#h) body #pjStreakPage #pjSem{box-sizing:border-box;width:100%;margin:0 0 22px!important;padding:24px!important;border-radius:28px!important;border:1px solid var(--pg-edge,var(--line))!important;background:var(--pg-bg,var(--card))!important}
+  .pjgrid.wk,html body #pjStreakPage .pjgrid.wk{grid-template-columns:34px repeat(7,minmax(0,1fr))!important}.pjwk{color:var(--muted);font-weight:700}
+  @media (max-width:600px){html:not(#g):not(#h) body #pjStreakPage .pjgrid.wk .pjd{width:36px!important;height:36px!important}}
+  html body .pjws .pjw{background:transparent;color:inherit;cursor:pointer;font:inherit}html body .pjws .pjw.sel{background:var(--ink);color:var(--card)}.pjw.sel small{color:inherit}.pjs-pick{border:1px solid var(--line);border-radius:14px;padding:10px 14px}.pjs-row{align-items:flex-end}
+  .pjk{display:block;text-transform:uppercase;letter-spacing:.08em;font:700 .72rem var(--head);color:var(--muted)}
+  html body #pjStreakPage .pjbig{font:800 2.6rem/1.15 var(--head);margin:6px 0 14px}.pjbig span{font-size:1.1rem;color:var(--muted);font-weight:700}
+  .pjbar{height:10px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}.pjbar i{display:block;height:100%;border-radius:99px;background:#3DDC84}.pjbar.fire i{background:#FF8A3D}
+  .pjhint{margin:10px 0 20px;color:var(--muted);font-weight:600}.pjlabel{font:700 .8rem var(--head);margin-bottom:8px}
+  .pjtop{display:flex;justify-content:space-between;align-items:flex-start}.pjbest{text-align:right}.pjbest b{display:block;font:800 1.6rem var(--head)}
+  .pjchart{display:flex;gap:4px;align-items:stretch}html body .pjchart .pjc{flex:1;min-width:0;min-height:0;width:auto;padding:4px 0;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:none}
+  .pjc span{display:flex;align-items:flex-end;width:70%;max-width:22px;height:96px;border-radius:7px;background:rgba(127,127,127,.18);overflow:hidden}.pjc span i{display:block;width:100%;background:#3DDC84}.pjc b{font:700 .72rem var(--head)}
+  html body .pjchart .pjc.sel{background:rgba(127,127,127,.2);color:var(--ink)}.pjc.now b{color:#3DDC84}.pjc.off span{background:repeating-linear-gradient(45deg,rgba(127,127,127,.3) 0 4px,transparent 4px 8px)}
+  .pjstats{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:14px 0 18px}.pjstats div{border-radius:16px;background:rgba(127,127,127,.12);padding:12px 14px}.pjstats small{display:block;color:var(--muted)}.pjstats b{font:800 1.05rem var(--head)}
+  .pjws{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px;margin:0 0 14px}.pjw{border:1px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center}.pjw small{display:block;color:var(--muted)}.pjw.off{border-style:dashed;opacity:.7}.pjw.now{outline:2px solid #2E9E6B;opacity:1}
+  #pjSem summary{cursor:pointer;font-weight:700}
+  @media (max-width:899px){#pjStreakPage .pjpg{display:flex;flex-direction:column}#pjStreakPage #pjDay{order:3}}
+  @media (min-width:900px){#pjStreakPage .pjpg{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:stretch}#pjStreakPage #pjDay{grid-column:1/-1;order:3}}
+  html body #pjUndo{top:12px!important;bottom:auto!important}body:has(#pjRemind) #pjUndo{top:92px!important}
+  html:not(#g):not(#h) body #pjUndo .tr-toast,html:not(#g):not(#h) body .pjtoast,html:not(#g):not(#h) body .pm-toast{box-sizing:border-box!important;width:min(1008px,calc(100vw - 20px))!important;max-width:none!important;min-height:64px;display:flex!important;align-items:center;gap:12px;padding:12px 16px 12px 24px!important;border-radius:999px!important;border:1px solid var(--line)!important;background:#121212!important;color:#fff!important;font:700 .9rem var(--head)!important;box-shadow:0 10px 30px rgba(0,0,0,.45)!important;cursor:pointer}
+  html[data-theme=light]:not(#g):not(#h) body #pjUndo .tr-toast,html[data-theme=light]:not(#g):not(#h) body .pjtoast,html[data-theme=light]:not(#g):not(#h) body .pm-toast{background:#fff!important;color:#14213D!important}
+  html:not(#g):not(#h) body #pjUndo .tr-toast,html:not(#g):not(#h) body .pjtoast,html:not(#g):not(#h) body .pm-toast{display:grid!important;grid-template-columns:1fr minmax(0,auto) 1fr;text-align:center}
+  #pjUndo .tr-toast::before,.pjtoast::before,.pm-toast::before{content:"●  " attr(data-d);grid-column:1;justify-self:start;white-space:nowrap}
+  #pjUndo .tr-toast>span,.pjtoast>span{grid-column:2;min-width:0;overflow-wrap:anywhere}#pjUndo .tr-toast>button,.pjtoast>button{grid-column:3;grid-row:1;justify-self:end}
+  @media (max-width:600px){html:not(#g):not(#h) body #pjUndo .tr-toast,html:not(#g):not(#h) body .pjtoast,html:not(#g):not(#h) body .pm-toast{grid-template-columns:44px minmax(0,1fr) 64px;padding:10px 12px 10px 18px!important}#pjUndo .tr-toast::before,.pjtoast::before,.pm-toast::before{content:"●"}}
+  html body .pjtoast{top:12px!important;bottom:auto!important;transform:translateX(-50%)!important}html body .pm-toast{top:12px!important}
+  body:has(#pjUndo .tr-toast) .pjtoast,body:has(#pjUndo .tr-toast) .pm-toast{top:84px!important}body:has(.pjtoast) .pm-toast{top:156px!important}
+  @media (max-width:600px){#pjStreak.here .pjlbl,#pjStreak.here b{display:none!important}html:not(#g):not(#h) body #layoutbar button.hb#pjStreak.here{width:42px!important;padding:0!important}}
+  .pjm>div:first-child{flex:1}.pjm-go{cursor:pointer}.tr-row.pj-hit{outline:2px solid #3DDC84;border-radius:16px}
+  @media (max-width:600px){html body #pjBellPage .pjx{top:118px}}
+  @media (min-width:601px){
+    html body #pjScrim{background:transparent!important}
+    html body #pjBellPage,html[data-theme=light] body #pjBellPage{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;-webkit-mask:none!important;mask:none!important}
+    html body #pjBellPage::before,html body #pjBellPage::after{display:none!important}
+    html body #pjBellPage section{background:#121212!important;box-shadow:0 10px 30px rgba(0,0,0,.5)!important}
+    html[data-theme=light] body #pjBellPage section{background:#fff!important;box-shadow:0 10px 30px rgba(39,50,74,.18)!important}
+    html body #pjBellPage h1{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 18px;font-size:1.25rem}
+  }`;
+  d.head.appendChild(css);
+  panel(); streakWeeks(); top();
 })();
 </script>
 </body>
