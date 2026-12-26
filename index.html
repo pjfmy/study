@@ -7202,7 +7202,7 @@ function hRefresh(){
   if (free) body = `<div class="hm-free" id="hfree">${fol.map(fCard).join("")}${ch.map(cCard).join("")}${bk.map(bCard).join("")}</div>`;
   else {
     const dr = RO ? "" : 'draggable="true"';
-    const row = (k, id, hue, icon, title, sub, right, prog, open) => `<div class="hrw${k === "f" ? " hfrow" : ""}" tabindex="0" data-k="${k}" data-id="${id}" ${dr} style="${hSty(id, hue)}" onclick="${open}" onkeydown="if(event.key==='Enter')${open}"><span class="hrw-i">${icon}</span><div class="hrw-m"><b>${pinSet.has(id) ? '<em class="hpin" title="Pinned">\u2605</em>' : ""}${title}</b><small>${sub}</small>${prog != null ? `<i class="hrw-p" title="${prog}% read"><u style="width:${prog}%"></u></i>` : ""}</div><span class="hrw-r">${right}</span>${dots}</div>`;
+    const row = (k, id, hue, icon, title, sub, right, prog, open) => `<div class="hrw${k === "f" ? " hfrow" : ""}" tabindex="0" data-k="${k}" data-id="${id}" ${dr} style="${hSty(id, hue)}" onclick="${open}" onkeydown="if(event.key==='Enter')${open}"><span class="hrw-i">${icon}</span><div class="hrw-m"><b>${pinSet.has(id) ? '<em class="hpin" title="Pinned">\u2605</em>' : ""}${title}</b><small>${sub}</small>${prog != null ? `<span class="hrw-pw"><i class="hrw-p" title="${prog}% read"><u style="width:${prog}%"></u></i><em>${Math.round(prog)}%</em></span>` : ""}</div><span class="hrw-r">${right}</span>${dots}</div>`;
     const fRow = x => { const n = hKids(x.id).length + hFiles(x.id).length + hBooks(x.id).length; return row("f", x.id, HM_COL[x.color] || x.color || HM_COL.lav, H_IC.f, esc(x.name), hCnt(x.id) + (x.desc ? " \u00b7 " + esc(x.desc) : ""), "", null, `hOpenF('${x.id}')`); };
     const cRow = c => row("c", c.id, HM_COL.mint, H_IC.n, esc(plain(c.title)), "Notes \u00b7 " + (c.flashcards || []).length + " cards \u00b7 " + qTotal(c) + " questions" + (c.seen ? " \u00b7 opened " + hAgoT(c.seen) : ""), hStk(c.id), hPct(c), `hOpen('c','${c.id}')`);
     const bRow = b => row("b", b.id, b.kind === "image" ? HM_COL.sky : HM_COL.rose, b.kind === "image" ? H_IC.i : H_IC.p, esc(b.title), (b.kind === "pdf" ? "PDF" : "Image") + " \u00b7 " + bkSize(b.size) + (b.kind === "pdf" && b.n ? " \u00b7 page " + ((b.pos || 0) + 1) + " of " + b.n : "") + (b.seen ? " \u00b7 opened " + hAgoT(b.seen) : ""), hStk(b.id), hPct(b), `hOpen('b','${b.id}')`);
@@ -7220,8 +7220,8 @@ function hOpenF(id){ if (hMoved) return; hGoF(id); }
 function hOpen(k, id){
   if (hMoved) return;
   if (k === "c" && !RO) { const q0 = store.custom.find(x => x.id === id); if (q0 && q0.quick) { q0.seen = Date.now(); persist(true); return qnOpen(id); } }   /* a note you wrote opens to write in, like Samsung Notes */
-  if (k === "c") { const c0 = store.custom.find(x => x.id === id); if (c0 && !RO) { c0.seen = Date.now(); persist(true); } store.selected = id; persist(true); go("explain"); }
-  else if (k === "b") { const b = hItems.find(x => x.id === id); if (b && !RO) { b.seen = Date.now(); bUpd(id, r => { r.seen = b.seen; }); } if (b && b.kind === "image") hOpenImg(id); else readBook(id); }
+  if (k === "c") { const c0 = store.custom.find(x => x.id === id); if (c0 && !RO) { c0.seen = Date.now(); persist(true); } store.selected = id; persist(true); window.pjMark && window.pjMark(); go("explain"); }
+  else if (k === "b") { const b = hItems.find(x => x.id === id); if (b && !RO) { b.seen = Date.now(); bUpd(id, r => { r.seen = b.seen; }); } if (b && b.kind === "image") hOpenImg(id); else { window.pjMark && window.pjMark(); readBook(id); } }
 }
 async function hOpenImg(id){
   const b = await bdb("readonly", s => s.get(id)); if (!b) return;
@@ -11344,10 +11344,17 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
 })();
 </script>
 <script id="pj-streak-js">
-/* ===== STUDY STREAK: 25 minutes a day (Pomodoro + reading + quiz/game), one rest day forgiven in any 7 ===== */
+/* ===== STUDY STREAK: 10 minutes keeps it, 25 minutes completes the day (Pomodoro + reading + cards/quiz/game), one rest day forgiven in any 7 ===== */
 (function(){
   if (window.__pjStreak) return; window.__pjStreak = 1;
-  const d = document, GOAL = 25 * 60, IDLE = 3 * 60000;
+  const d = document, IDLE = 3 * 60000;
+  const KEEP = 10 * 60, GOAL = 25 * 60;
+  const counted = all => { const set = new Set(), from = store.streakFrom || Infinity, add = k => { if (k < from) set.add(k); };
+    (store.pomoLog || []).forEach(e => add(key(e.t))); (store.readLog || []).forEach(e => { if (isQuick(e)) return; add(e.d ? +e.d : key(e.t)); });   /* your own quick notes do not count */
+    [store.streakOpen, store.streakLog].forEach(o => Object.keys(o || {}).forEach(k => { if (o[k]) add(+k); }));
+    Object.keys(all).forEach(k => { if (+k >= from && all[k] >= KEEP) set.add(+k); }); return set; };
+  const isQuick = e => (store.custom || []).some(c => c.id === e.cid && c.quick);
+  window.pjMark = () => { if (RO) return; const x = new Date(), k = x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate(), o = store.streakOpen = store.streakOpen || {}; if (!o[k]) { o[k] = 1; persist(); } };
   const key = t => { const x = new Date(t); return x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate(); };
   let last = Date.now(), used = Date.now(), unsaved = 0, btn, sel = 0, pg = null;
   ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"].forEach(ev => d.addEventListener(ev, () => { used = Date.now(); }, { capture: true, passive: true }));
@@ -11358,6 +11365,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     if (r && !r.paused && r.phase === "focus" && r.end > Date.now()) return "pomo";
     if (d.hidden || Date.now() - used > IDLE) return "";
     if (d.getElementById("docReader")) return "read";
+    if (d.getElementById("pjReview")) return "study";
     return ["explain", "cards", "quiz", "game"].some(p => target(p)) ? "study" : "";
   }
   /* seconds per day. Older days come from the Pomodoro and reading history;
@@ -11365,25 +11373,25 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   function days(){
     const pomo = {}, read = {}, all = {};
     (store.pomoLog || []).forEach(e => { const k = key(e.t); pomo[k] = (pomo[k] || 0) + (e.min || 0) * 60; });
-    (store.readLog || []).forEach(e => { const k = e.d || key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
+    (store.readLog || []).forEach(e => { if (isQuick(e)) return; const k = e.d || key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
     [pomo, read, store.streakLog || {}].forEach(o => Object.keys(o).forEach(k => { all[k] = Math.max(all[k] || 0, o[k]); }));
     return all;
   }
   function calc(){
-    const all = days(), today = key(Date.now()), met = Object.keys(all).filter(k => all[k] >= GOAL).map(Number).sort((a, b) => a - b);
+    const all = days(), today = key(Date.now()), done = counted(all), met = [...done].sort((a, b) => a - b);
     const rest = {}; let run = 0, best = 0, i = 0, lastRest = -99;
     if (met.length) {
       const f = met[0], day = new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100, 12);
       for (; key(day) <= today; day.setDate(day.getDate() + 1), i++) {
         const k = key(day);
-        if ((all[k] || 0) >= GOAL) run++;
+        if (done.has(k)) run++;
         else if (k === today) break;                               /* today is not over yet */
         else if (run && i - lastRest >= 7) { lastRest = i; rest[k] = 1; }
         else run = 0;
         best = Math.max(best, run);
       }
     }
-    return { all, run, best, rest, sec: all[today] || 0 };
+    return { all, run, best, rest, done, sec: all[today] || 0, restIn: Math.max(0, lastRest + 7 - i) };
   }
   /* History: the full streak section. Calendar: a round button on each streak day */
   let month = null, note = null;
@@ -11391,17 +11399,25 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   function histHtml(s){
     const m = month || new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12), today = key(Date.now());
     const lead = (m.getDay() + 6) % 7, count = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
-    let cells = ["M", "T", "W", "T", "F", "S", "S"].map(x => `<small>${x}</small>`).join("") + "<span></span>".repeat(lead);
-    for (let n = 1; n <= count; n++) {
-      const k = m.getFullYear() * 10000 + (m.getMonth() + 1) * 100 + n, ok = (s.all[k] || 0) >= GOAL, v = ok ? "met" : s.rest[k] ? "rest" : "";
-      cells += `<button type="button" class="pjd ${v}${k === today ? " now" : ""}${k === sel ? " sel" : ""}" data-pj="day" data-k="${k}"${k > today ? " disabled" : ""} aria-label="${dateOf(k).toDateString()}">${v ? `<i>${ok ? "🔥" : "💤"}</i>` : ""}${n}</button>`;
+    let cells = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map(x => `<span class="c2w">${x}</span>`).join("") + '<span class="c2d out"></span>'.repeat(lead);
+      for (let n = 1; n <= count; n++) {
+      const k = m.getFullYear() * 10000 + (m.getMonth() + 1) * 100 + n, ok = s.done.has(k), v = ok ? "met" : s.rest[k] ? "rest" : "";
+      cells += `<button type="button" class="c2d pjday${k === today ? " today" : ""}${k === sel ? " sel" : ""}" data-pj="day" data-k="${k}"${k > today ? " disabled" : ""} aria-label="${dateOf(k).toDateString()}"><b>${n}</b>${v ? `<i>${v === "met" ? "🔥" : "💤"}</i>` : ""}</button>`;
     }
-    const mins = Math.floor(s.sec / 60), met = s.sec >= GOAL;
-    const hint = met ? "Today is done ✓" : s.run ? (25 - mins) + " min left today to keep your streak" : (25 - mins) + " min today starts a new streak";
-    return `<div class="pjtop"><div><small class="pjk">Study streak</small><div class="pjbig">🔥 ${s.run} <span>day${s.run === 1 ? "" : "s"}</span></div></div><div class="pjbest"><small class="pjk">Best</small><b>${s.best}</b></div></div>
-      <div class="pjbar fire"><i style="width:${Math.min(100, Math.round(s.sec / GOAL * 100))}%"></i></div><p class="pjhint">${hint}</p>
-      <div class="pjh"><div class="pjnav"><button type="button" data-pj="prev" aria-label="Previous month">‹</button><b>${m.toLocaleDateString([], { month: "long", year: "numeric" })}</b><button type="button" data-pj="next" aria-label="Next month">›</button></div></div>
-      <div class="pjgrid">${cells}</div><small>Tap a date to see what you did. 🔥 25 min or more · 💤 rest day</small>`;
+    const pct = Math.min(100, Math.floor(s.sec / GOAL * 100)), mins = Math.floor(s.sec / 60);
+    return `<small class="pjk">Study streak</small><div class="pjline"><div class="pjbig">${s.run} <span>day${s.run === 1 ? "" : "s"}</span></div><div class="pjbar fire"><i style="width:${pct}%"></i></div><div class="pjbest"><small class="pjk">Today</small><b>${mins} / ${GOAL / 60} min</b></div></div>
+      <p class="pjrule">🏆 Best streak: <b>${s.best} day${s.best === 1 ? "" : "s"}</b><br>${sec(s)}<br>💤 ${s.restIn ? "Rest day used. Ready again in " + s.restIn + " day" + (s.restIn === 1 ? "" : "s") + "." : "Rest day ready: you can miss one day."}</p>
+      <div class="c2h"><h2>${m.toLocaleDateString([], { month: "long", year: "numeric" })}</h2><div class="c2n"><button type="button" class="btn small" data-pj="now">Today</button><button type="button" class="btn small" data-pj="prev" aria-label="Previous month">‹</button><button type="button" class="btn small" data-pj="next" aria-label="Next month">›</button></div></div>
+      <div class="c2g">${cells}</div>`;
+  }
+  const sec = s => s.sec >= GOAL ? "✅ Day complete." : s.sec >= KEEP ? "🔥 Streak kept. " + Math.ceil((GOAL - s.sec) / 60) + " min to complete the day." : Math.ceil((KEEP - s.sec) / 60) + " min to keep your streak.";
+  window.pjStreakInfo = () => { const s = calc(); return { run: s.run, best: s.best, sec: s.sec, text: sec(s), open: () => openStreak(key(Date.now())) }; };
+  /* one reminder in the evening, only while the app is open */
+  function evening(s){
+    const h = new Date().getHours(), k = String(key(Date.now()));
+    if (RO || d.hidden || h < 19 || h >= 22 || !s.run || s.done.has(+k) || !window.pjToast) return;
+    try { if (localStorage.getItem("pjfmy-streak-nag") === k) return; localStorage.setItem("pjfmy-streak-nag", k); } catch (e) { return; }
+    window.pjToast("Study " + Math.ceil((KEEP - s.sec) / 60) + " more min to keep your " + s.run + " day streak 🔥", 12000);
   }
   function dayHtml(k){
     const s = calc(), sec = s.all[k] || 0, on = t => key(t) === k, rows = [];
@@ -11410,13 +11426,13 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     (store.readLog || []).filter(e => (e.d || key(e.t)) === k).forEach(e => { const n = (e.title || "Untitled") + (e.m === "cards" ? " (cards)" : ""); read[n] = (read[n] || 0) + (e.sec || 0); });
     Object.keys(read).forEach(n => rows.push(["Reading", n, Math.max(1, Math.round(read[n] / 60)) + " min"]));
     try { window.histItems("all").filter(x => x.kind !== "pomo" && x.n > 0 && on(x.t)).forEach(x => rows.push([x.label || "Quiz", x.chapter || "", x.ok + "/" + x.n])); } catch (e) {}
-    const v = sec >= GOAL ? "🔥" : s.rest[k] ? "💤" : "📅";
+    const v = s.done.has(k) ? "🔥" : s.rest[k] ? "💤" : "📅";
     return `<div class="pjn-top"><span class="pjn-ic">${v}</span><div><b>${dateOf(k).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</b>
-      <small>${Math.floor(sec / 60)} of 25 min${sec >= GOAL ? " · streak day" : s.rest[k] ? " · rest day" : ""}</small></div></div>
+      <small>${Math.floor(sec / 60)} min${s.done.has(k) ? " · streak day" : s.rest[k] ? " · rest day" : ""}</small></div></div>
       ${rows.length ? `<table><thead><tr><th>Type</th><th>What you did</th><th>Time / score</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table>` : "<p>Nothing recorded on this date.</p>"}`;
   }
   const shut = () => { if (note) { note.remove(); note = null; } };
-  const unpick = () => { sel = key(Date.now()); places(calc()); };
+  const unpick = () => { sel = 0; places(calc()); };
   function show(html){ shut(); note = d.createElement("div"); note.className = "pjn"; note.setAttribute("role", "dialog"); note.innerHTML = html; d.body.appendChild(note); }
   function places(s){
     const host = pg && pg.querySelector(".pjpg");
@@ -11432,18 +11448,10 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
         const x = dayHtml(sel); if (day.dataset.h !== x) { day.dataset.h = x; day.innerHTML = x; }
       }
     }
-    d.querySelectorAll(".c2d").forEach(c => {
-      const m = /calPick\('(\d+)-(\d+)-(\d+)'\)/.exec(c.getAttribute("onclick") || ""); if (!m) return;
-      const k = m[1] * 10000 + m[2] * 100 + +m[3], v = (s.all[k] || 0) >= GOAL ? "🔥" : s.rest[k] ? "💤" : "";
-      let f = c.querySelector(".pj-flame");
-      if (!v) { if (f) f.remove(); return; }
-      if (!f) { f = d.createElement("span"); f.className = "pj-flame"; f.setAttribute("role", "button"); f.title = "See what you did"; f.dataset.pj = "cal"; f.dataset.k = k; c.appendChild(f); }
-      if (f.textContent !== v) f.textContent = v;
-    });
-  }
+    }
   /* the streak has its own full page; X goes back to wherever you were */
   function openStreak(k, pick){
-    sel = k; month = new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, 1, 12);
+    sel = pick ? k : 0; month = new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, 1, 12);
     shut();
     if (!pg) {
       pg = d.createElement("div"); pg.id = "pjStreakPage"; pg.setAttribute("role", "dialog"); pg.setAttribute("aria-label", "Study streak");
@@ -11460,27 +11468,29 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     const a = t.dataset.pj, k = +t.dataset.k;
     e.preventDefault(); e.stopPropagation();
     if (a === "close") { if (t.closest("#pjDay")) unpick(); else shut(); }
-    else if (a === "day") { sel = k; places(calc()); const b = d.getElementById("pjDay"); if (b) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    else if (a === "day") { sel = sel === k ? 0 : k; places(calc()); const b = d.getElementById("pjDay"); if (b) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     else if (a === "cal") openStreak(k, true);
     else if (a === "go") openStreak(key(Date.now()));
     else if (a === "exit") leave();
+    else if (a === "now") { month = null; sel = 0; places(calc()); }
     else { const m = month || new Date(); month = new Date(m.getFullYear(), m.getMonth() + (a === "next" ? 1 : -1), 1, 12); places(calc()); }
   }, true);
-  d.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (note) shut(); else if (sel && sel !== key(Date.now())) unpick(); else leave(); });
+  d.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (note) shut(); else if (sel) unpick(); else leave(); });
   /* a notification when today's goal is reached */
   function celebrate(s){
-    const k = key(Date.now()); if (s.sec < GOAL || store.streakToast === k) return;
+    const k = key(Date.now()); if (!s.done.has(k) || store.streakToast === k) return;
     store.streakToast = k; persist(true);
-    show(`<div class="pjn-top"><span class="pjn-ic">🔥</span><div><b>${s.run} day streak</b><small>25 minutes done today</small></div><button type="button" data-pj="close" aria-label="Close">×</button></div>
+    show(`<div class="pjn-top"><span class="pjn-ic">🔥</span><div><b>${s.run} day streak</b></div><button type="button" data-pj="close" aria-label="Close">×</button></div>
       <button type="button" class="pjn-go" data-pj="go">See what you did</button>`);
   }
   function paint(){
-    const s = calc(), done = s.sec >= GOAL;
-    places(s); celebrate(s);
+    if (!store.streakFrom && !RO) { store.streakFrom = key(Date.now()); persist(!(store.custom || []).length); }   /* also after you load a data file */
+    const s = calc(), done = s.done.has(key(Date.now()));
+    places(s); celebrate(s); evening(s);
     if (btn) {
       const h = `<span style="${done ? "" : "filter:grayscale(1);opacity:.6"}">🔥</span><span class="pjlbl">Study streak</span><b>${s.run}</b>`;
       if (btn.dataset.h !== h) { btn.dataset.h = h; btn.innerHTML = h; }
-      btn.title = "Study streak: " + s.run + " day(s), today " + Math.floor(s.sec / 60) + " of 25 min";
+      btn.title = "Study streak: " + s.run + " day(s)" + (done ? ", today is counted" : ", not counted today yet");
       btn.setAttribute("aria-label", btn.title);
     }
   }
@@ -11540,12 +11550,12 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
       /* hidden tabs tick slowly, so a running Pomodoro may add a longer gap */
       const add = Math.min(gap, what === "pomo" ? 90 : 2), before = log[k] || days()[k] || 0;
       log[k] = before + add; unsaved += add;
-      if (before < GOAL && log[k] >= GOAL) { persist(); unsaved = 0; }
-      else if (unsaved >= 30) { persist(true); unsaved = 0; }
+      if (!before && log[k]) { persist(); unsaved = 0; }
+      else if (unsaved >= 60) { persist(!(store.custom || []).length); unsaved = 0; }   /* a normal save, so the time reaches your data file */
     }
     place(); paint();
   }, 1000);
-  d.addEventListener("visibilitychange", () => { if (d.hidden && unsaved) { persist(true); unsaved = 0; } });
+  d.addEventListener("visibilitychange", () => { if (d.hidden && unsaved) { persist(!(store.custom || []).length); unsaved = 0; } });
   place(); paint();
 })();
 </script>
@@ -11585,7 +11595,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     const plans = group("Late", l.filter(e => e.date < day(0))) + group("Today", l.filter(e => e.date === day(0))) + group("Tomorrow", l.filter(e => e.date === day(1))) + group("This week", l.filter(e => e.date > day(1) && e.date <= day(7))) +
       (later.length ? `<section><details${showLater ? " open" : ""}><summary>Later (${later.length})</summary>${later.map(plan).join("")}</details></section>` : "");
     const keep = pg.scrollTop;
-    pg.innerHTML = '<button type="button" class="pjx" aria-label="Close" title="Close">\u00d7</button><div class="pjpg"><h1>Notifications</h1>' +
+    pg.innerHTML = '<header class="pjhd"><h1>Notifications</h1><button type="button" class="pjx" aria-label="Close" title="Close">\u00d7</button></header><div class="pjpg">' +
       (undo ? `<div class="nt-undo"><span>Marked done: ${esc(undo.title)}</span><button type="button" class="btn small" data-undo>Undo</button></div>` : "") +
       (plans || "<section><p>Nothing to do.</p></section>") + "</div>";
     const det = pg.querySelector("details"); if (det) det.addEventListener("toggle", () => { showLater = det.open; });
@@ -11832,7 +11842,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     let s = host.querySelector("#pjInbox");
     const sig = box.map(m => m.id).join();
     if (s && s.dataset.sig === sig) return;
-    if (!s) { s = d.createElement("section"); s.id = "pjInbox"; host.querySelector("h1").after(s); }
+    if (!s) { s = d.createElement("section"); s.id = "pjInbox"; host.prepend(s); }
     s.dataset.sig = sig; s.hidden = !box.length;
     s.innerHTML = `<div class="pjm-head"><h2>Messages (${box.length})</h2><button type="button" class="btn small" data-readall>Mark all read</button></div>` +
       box.map(m => `<div class="pjm"><div ${m.go ? `class="pjm-go" role="button" tabindex="0" data-open="${m.id}"` : ""}><strong>${esc(m.text)}</strong><small>${new Date(m.t).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small></div>${m.go ? `<button type="button" class="btn small" data-open="${m.id}">Open</button>` : ""}<button type="button" class="btn small" data-read="${m.id}">Read</button></div>`).join("");
@@ -11863,13 +11873,17 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     }
     return null;
   }
-  function hoursByWeek(){
+  function daySecs(){
     const key = t => { const x = new Date(t); return ymd(x); }, pomo = {}, read = {}, all = {};
     (store.pomoLog || []).forEach(e => { const k = key(e.t); pomo[k] = (pomo[k] || 0) + (e.min || 0) * 60; });
     const fromNum = n => { const s = String(n); return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6); };
     (store.readLog || []).forEach(e => { const k = e.d ? fromNum(e.d) : key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
     const log = {}; Object.entries(store.streakLog || {}).forEach(([k, v]) => { log[fromNum(k)] = v; });
     [pomo, read, log].forEach(o => Object.keys(o).forEach(k => { all[k] = Math.max(all[k] || 0, o[k]); }));
+    return all;
+  }
+  function hoursByWeek(){
+    const all = daySecs();
     const out = {}; Object.keys(all).forEach(k => { const w = weekOf(k); if (w !== null) { const id = w === "Break" ? "Break " + ymd(monday(k)) : w; out[id] = (out[id] || 0) + all[k]; } });
     return out;
   }
@@ -11886,12 +11900,44 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     }
     return out;
   }
+  let gw = "";   /* Monday of the week in the graph */
+  const monOf = x => ymd(monday(x));
+  function trend(host){
+    let g = host.querySelector("#pjTrend");
+    if (!g) { g = d.createElement("div"); g.id = "pjTrend"; g.className = "card"; host.appendChild(g); }
+    if (!gw) gw = monOf(todayStr());
+    const secs = daySecs(), start = monday(gw), days = [0, 1, 2, 3, 4, 5, 6].map(i => plus(start, i)), today = todayStr();
+    const mins = days.map(x => Math.floor((secs[ymd(x)] || 0) / 60));
+    const most = Math.max(...mins), hm = v => v < 60 ? v + "m" : Math.floor(v / 60) + "h" + (v % 60 ? " " + v % 60 + "m" : "");
+    const step = [10, 15, 30, 60, 120, 180, 240, 360, 480, 720].find(v => v * 4 >= most) || Math.ceil(most / 4), top = step * 4;
+    const W = Math.max(260, g.clientWidth - 48), H = 248, L = 52, x = i => L + 16 + i * (W - L - 36) / 6, y = v => 215 - Math.min(v, top) / top * 190;
+    const past = mins.filter((v, i) => ymd(days[i]) <= today);
+    const wk = allWeeks().find(w => w.id === ymd(start)), name = wk ? (wk.off ? "Break week" : "Week " + wk.n + " of " + sem().weeks) : "";
+    let svg = [0, 1, 2, 3, 4].map(i => `<text x="${L - 8}" y="${y(i * step) + 4}" text-anchor="end" fill="currentColor" opacity=".65">${hm(i * step)}</text>`).join("");
+    svg += `<path d="M${L} 12V215H${W}" fill="none" stroke="currentColor" opacity=".35"/>`;
+    svg += past.map((v, i) => `<path d="M${x(i)} ${y(v)}V215" stroke="currentColor" opacity=".3" stroke-dasharray="4 4"/>`).join("");
+    svg += `<polyline fill="none" stroke="#3DDC84" stroke-width="2.5" points="${past.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>`;
+    svg += past.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#3DDC84"/><text x="${x(i)}" y="${y(v) - 11}" fill="#3DDC84">${hm(v)}</text>`).join("");
+    svg += days.map((v, i) => `<text x="${x(i)}" y="235" fill="currentColor">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}</text><text x="${x(i)}" y="250" fill="currentColor" opacity=".6">${v.getDate()}</text>`).join("");
+    const html = `<div class="pjkey"><div><b>${nice(start)} – ${full(days[6])}</b><small>${name ? name + " · " : ""}${hm(mins.reduce((p, v) => p + v, 0))} studied</small></div><div class="c2n"><button type="button" class="btn small" data-g="-7" aria-label="Previous week">‹</button><button type="button" class="btn small" data-g="7" aria-label="Next week">›</button></div></div><svg width="${W}" height="${H + 8}" viewBox="0 0 ${W} ${H + 8}" text-anchor="middle" font-size="11" font-weight="700" role="img" aria-label="Minutes studied each day of the week">${svg}</svg>`;
+    if (g.dataset.h !== html) { g.dataset.h = html; g.innerHTML = html; }
+  }
+  /* arrows move a week; tapping a date or a semester bar shows that week */
+  window.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest("#pjTrend [data-g], #pjStreakHist .pjday, #pjSem .pjc"); if (!t) return;
+    if (t.dataset.g) gw = ymd(plus(monday(gw), +t.dataset.g));
+    else if (t.dataset.w) gw = t.dataset.w;
+    else { const k = t.dataset.k; gw = monOf(k.slice(0, 4) + "-" + k.slice(4, 6) + "-" + k.slice(6)); }
+    setTimeout(() => { picked = gw; panel(!dirty); }, 0);   /* the Semester bars follow the graph */
+  }, true);
+  window.addEventListener("resize", () => panel());
   let semOpen = false, dirty = false, picked = "", err = "";
   function panel(force){
     const host = d.querySelector("#pjStreakPage .pjpg"); if (!host || !host.querySelector("#pjStreakHist")) return;
     const s = sem() || { start: "", weeks: 14, breaks: [] }, raw = store.semester || s, h = sem() ? hoursByWeek() : {};
     let c = host.querySelector("#pjSem");
     if (!c) { c = d.createElement("div"); c.id = "pjSem"; c.className = "card"; host.appendChild(c); dirty = false; picked = ""; err = ""; force = true; }
+    trend(host);
     if (!force && dirty) return;                       /* never redraw while you are typing */
     const list = allWeeks(), cur = ymd(monday(todayStr())), here = list.find(w => w.id === cur);
     const sec = w => h[w.off ? "Break " + w.id : w.n] || 0, name = w => w.off ? "Break week" : "Week " + w.n;
@@ -11900,7 +11946,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     if (list.length) {
       if (here) head = here.off ? "Today: break week" : "Today: week " + here.n + " of " + s.weeks;
       else head = list[0].from > new Date() ? "Semester not started" : "Semester finished";
-      line = "Semester: " + full(list[0].from) + " to " + full(list[list.length - 1].to) + ". A new week starts every Monday. Tap a week to see its dates.";
+      line = "Semester: " + full(list[0].from) + " to " + full(list[list.length - 1].to) + ". A new week starts every Monday.";
     }
     const top = Math.max(3600, ...list.map(sec)), done = list.filter(w => w.id < cur && !w.off).length + (here && !here.off ? 1 : 0);
     const left = here ? s.weeks - done : 0, end = list.length ? full(list[list.length - 1].to) : "";
@@ -11908,8 +11954,8 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     const sub = !list.length ? "Pick your first day of class, then press Save." : here ? (left ? left + " study week" + (left === 1 ? "" : "s") + " to go" : "Last study week") + " \u00b7 ends " + end : list[0].from > new Date() ? "Starts " + full(list[0].from) : "Ended " + end;
     const bars = list.map(w => `<button type="button" class="pjc${w.off ? " off" : ""}${w.id === cur ? " now" : ""}${w.id < cur ? " past" : ""}${shown && w.id === shown.id ? " sel" : ""}" data-w="${w.id}" aria-label="${name(w)}, ${nice(w.from)}, ${(sec(w) / 3600).toFixed(1)} hours"><span><i style="height:${Math.round(sec(w) / top * 100)}%"></i></span><b>${w.off ? "B" : w.n}</b></button>`).join("");
     const info = shown ? `<div class="pjstats"><div><small>${name(shown)}</small><b>${nice(shown.from)} \u2013 ${nice(shown.to)}</b></div><div><small>Studied</small><b>${(sec(shown) / 3600).toFixed(1)} h</b></div></div>` : "";
-    const html = `<small class="pjk">Semester</small><div class="pjbig">${big}</div><div class="pjbar"><i style="width:${list.length ? Math.round(done / s.weeks * 100) : 0}%"></i></div><p class="pjhint">${sub}</p>
-      ${list.length ? `<div class="pjlabel">Hours each week \u00b7 tap a week</div><div class="pjchart">${bars}</div>${info}` : ""}
+    const html = `<small class="pjk">Semester</small><div class="pjline"><div class="pjbig">${big}</div><div class="pjbar"><i style="width:${list.length ? Math.round(done / s.weeks * 100) : 0}%"></i></div><div class="pjbest"><small class="pjk">Progress</small><b>${list.length ? Math.round(done / s.weeks * 100) : 0}%</b></div></div><p class="pjhint">${sub}</p>
+      ${list.length ? `<div class="pjchart">${bars}</div>${info}` : ""}
       <details${semOpen || !s.start ? " open" : ""}><summary>${s.start ? "Edit semester" : "Semester settings"}</summary>
       <div class="pjs-row"><label>Semester starts<input type="date" data-s="start" min="2000-01-01" max="2099-12-31" value="${s.start}"></label><label>Number of study weeks<input type="number" data-s="weeks" min="1" max="52" value="${raw.weeks || 14}"></label><button type="button" class="btn small" data-save>Save</button></div>
       <div class="pjs-row"><label>Break from<input type="date" data-s="from" min="2000-01-01" max="2099-12-31"></label><label>Break to<input type="date" data-s="to" min="2000-01-01" max="2099-12-31"></label><button type="button" class="btn small" data-addbreak>Add break</button></div>
@@ -11956,7 +12002,7 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
         }
       }
     }
-    const day = d.querySelector("#pjDay .pjn-top>div"), on = d.querySelector("#pjStreakHist .pjd.sel");
+    const day = d.querySelector("#pjDay .pjn-top>div"), on = d.querySelector("#pjStreakHist .pjday.sel");
     if (day && on && sem() && !day.querySelector(".pjdw")) {
       const w = weekOf(fromNum(on.dataset.k)), t = d.createElement("small"); t.className = "pjdw";
       t.textContent = w === null ? "Outside the semester" : w === "Break" ? "Break week" : "Study week " + w + " of " + sem().weeks; day.appendChild(t);
@@ -12019,6 +12065,266 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   }`;
   d.head.appendChild(css);
   panel(); streakWeeks(); top();
+})();
+</script>
+<style id="pj-freeze">
+/* back button + path stay on screen while scrolling */
+html body #main :is(.hm-bar,.hm-nb),html[data-pg] body #main .hm-nb:has(.hm-ns){position:sticky!important;top:calc(var(--lbh,0px) + env(safe-area-inset-top,0px) + 6px)!important;z-index:60!important}
+/* notifications header */
+html body #pjBellPage{padding-top:0!important}
+html body #pjBellPage .pjhd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 10px;max-width:760px;margin:0 auto;background:var(--bg,#000)}
+html body #pjBellPage .pjhd h1{margin:0}
+html body #pjBellPage .pjhd .pjx{position:static!important;flex:none}
+html.ah-off body #pjBellPage .pjhd{padding-top:76px}
+@media (max-width:600px){html body #pjBellPage .pjhd{padding-top:76px}}
+/* streak days: icon only, no coloured circle */
+html:not(#g):not(#h):not(#i) body #pjStreakPage .pjgrid .pjd:is(.met,.rest){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html:not(#g):not(#h):not(#i) body #pjStreakPage .pjgrid .pjd.sel{box-shadow:0 0 0 3px var(--ink)!important}
+</style>
+<style id="pj-match">
+/* notifications header: same floating pills as the Home back bar, no band behind */
+html:not(#g):not(#h) body #pjBellPage .pjhd{background:none!important}
+html:not(#g):not(#h):not(#i) body #pjBellPage .pjhd h1,html:not(#g):not(#h):not(#i) body :is(#pjBellPage,#pjStreakPage) .pjx{height:44px!important;box-sizing:border-box;margin:0;border:1px solid var(--g-edge,var(--line))!important;background:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base,var(--bg))!important;box-shadow:var(--g-shadow),var(--g-hi)!important;-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8)}
+html:not(#g):not(#h):not(#i) body #pjBellPage .pjhd h1{display:inline-flex!important;align-items:center;padding:0 18px!important;border-radius:999px!important;font-size:1.05rem!important}
+html:not(#g):not(#h):not(#i) body :is(#pjBellPage,#pjStreakPage) .pjx{width:44px!important;border-radius:50%!important}
+/* streak and semester: number, bar and percent on one line */
+.pjline{display:flex;align-items:center;gap:14px;margin:4px 0 20px}
+html body #pjStreakPage .pjline .pjbig{margin:0;white-space:nowrap}
+.pjline .pjbar{flex:1;min-width:30px}
+.pjline .pjbest{text-align:right}
+@media (max-width:600px){.pjline{gap:8px}html body #pjStreakPage .pjline .pjbig{font-size:1.7rem}html body .pjline .pjbest b{font-size:1.15rem}}
+/* streak month looks like the Calendar page */
+html:not(#g):not(#h) body #pjStreakHist .c2g{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+html:not(#g):not(#h):not(#i) body #pjStreakHist .c2d{position:relative;min-width:0;min-height:64px;margin:0;border-radius:0;align-items:flex-start;color:var(--ink);cursor:pointer}
+html body #pjStreakHist .c2d:disabled{cursor:default;opacity:.45}
+html body #pjStreakHist .c2d i{position:absolute;right:6px;bottom:6px;font-style:normal;font-size:.9rem}
+@media (max-width:600px){html:not(#g):not(#h):not(#i) body #pjStreakHist .c2d{min-height:48px;padding:4px}html body #pjStreakHist .c2d i{right:3px;bottom:3px;font-size:.75rem}}
+/* phones: keep the frozen buttons below the top bar */
+@media (max-width:600px){html:not(#g):not(#h) body #pjBellPage .pjhd{padding-top:112px!important}html:not(#g):not(#h) body #pjStreakPage .pjx{top:108px!important}html:not(#g):not(#h) body #pjStreakPage .pjpg{margin-top:36px}}
+</style>
+<style id="pj-v3">
+.pjline .pjbar{align-self:flex-end;margin-bottom:9px}
+#pjStreakPage #pjTrend{border-radius:28px;border:1px solid var(--pg-edge,var(--line));background:var(--pg-bg,var(--card));order:-1;grid-column:1/-1;box-sizing:border-box;width:100%;margin:0 0 22px;padding:20px 24px;min-width:0;overflow:hidden}
+#pjTrend svg{display:block;max-width:100%}
+.pjkey{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px;font:700 .8rem var(--head)}
+.hrw-pw{display:flex;align-items:center;gap:12px;margin-top:7px}
+html body .hrw-pw .hrw-p{flex:1;max-width:none;margin:0}
+.hrw-pw em{flex:none;min-width:4ch;text-align:right;font:700 .75rem var(--head);font-style:normal;color:var(--muted)}
+</style>
+<style id="pj-v4">
+#pjTrend .pjkey{justify-content:space-between;align-items:flex-start;flex-wrap:nowrap}
+#pjTrend .pjkey b{display:block;font-size:1.15rem}#pjTrend .pjkey small{display:block;color:var(--muted);margin-top:2px}
+html:not(#g):not(#h) body #pjTrend .c2n button{width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border-radius:50%!important}
+</style>
+<style id="pj-v5">#pjTrend .pjkey .pjleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}</style>
+<style id="pj-v7">
+html body #pjStreakPage .pjbig .pjf{font-style:normal;font-size:1.9rem}
+html body #pjStreakHist .c2d i{font-size:1.15rem}
+@media (max-width:600px){html body #pjStreakPage .pjbig .pjf{font-size:1.4rem}html body #pjStreakHist .c2d i{font-size:.95rem}}
+</style>
+<style id="pj-v8">
+html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .pjf,.pjbest b,.c2h h2,.pjkey b){font-size:1.15rem!important;line-height:1.3}
+</style>
+<script id="pj-study-js">
+/* ===== SPACED REPETITION for flashcards + TODAY box with exam countdown on Home ===== */
+(function(){
+  if (window.__pjStudy) return; window.__pjStudy = 1;
+  const d = document, canRate = () => !RO || !!window.roSave;
+  const inDays = n => { const x = new Date(); x.setDate(x.getDate() + n); return ymd(x); };
+  /* the schedule is kept apart from the chapter, so sharing a chapter does not share your review dates */
+  const cardKey = (cid, k) => { const t = plain(k.front || "") + "|" + plain(k.back || "") + "|" + String(k.front || "").length + "|" + String(k.back || "").length; let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return cid + "|" + h.toString(36); };
+  const info = (cid, k) => (store.srs || {})[cardKey(cid, k)];
+  const isDue = (cid, k) => { const x = info(cid, k); return !x || x.due <= todayStr(); };
+  const nextGap = (old, r) => Math.min(180, r === "hard" ? 1 : r === "good" ? (old >= 3 ? Math.round(old * 2) : 3) : (old >= 7 ? Math.round(old * 2.5) : 7));
+  const gapText = n => n === 1 ? "tomorrow" : "in " + n + " days";
+  let dueOnly = true, chapter = "";
+
+  function load(){
+    const c = current(); if (!c || !$("deckArea")) return;
+    const all = (c.flashcards || []).slice(), due = all.filter(k => isDue(c.id, k));
+    deck = dueOnly && canRate() ? due : all; ci = 0; flipped = false; window.drawCard();
+  }
+  const prevRender = window.renderCards;
+  window.renderCards = function(){
+    prevRender.apply(this, arguments);
+    const c = current(); if (!c || !view || !(c.flashcards || []).length) return;
+    if (chapter !== c.id) { chapter = c.id; dueOnly = true; }
+    load();
+  };
+  const prevDraw = window.drawCard;
+  window.drawCard = function(){
+    const c = current(), area = $("deckArea"); if (!c || !area) return;
+    const all = c.flashcards || [], nDue = all.filter(k => isDue(c.id, k)).length;
+    const tabs = canRate() ? `<div class="srs-tabs"><button type="button" class="btn small${dueOnly ? " alt" : ""}" data-srs="due">To review (${nDue})</button><button type="button" class="btn small${dueOnly ? "" : " alt"}" data-srs="all">All (${all.length})</button></div>` : "";
+    if (!deck.length) {
+      const next = all.map(k => (info(c.id, k) || {}).due).filter(Boolean).sort()[0];
+      area.innerHTML = tabs + `<div class="card empty"><h2>All reviewed 🎉</h2><p>${next ? "Next review: " + fmtDay(next) + "." : ""} Choose All to practise anyway.</p></div>`;
+      return;
+    }
+    if (ci >= deck.length) ci = 0;
+    prevDraw.apply(this, arguments);
+    area.insertAdjacentHTML("afterbegin", tabs);
+    if (!canRate()) return;
+    const old = (info(c.id, deck[ci]) || {}).gap || 0;
+    area.querySelector(".cardwrap").insertAdjacentHTML("afterend", `<div class="srs-rate"${flipped ? "" : ' style="visibility:hidden"'}>${[["hard", "Hard"], ["good", "Good"], ["easy", "Easy"]].map(([r, n]) => `<button type="button" class="btn srs-${r}" data-srs="${r}"><b>${n}</b><small>${gapText(nextGap(old, r))}</small></button>`).join("")}</div>`);
+  };
+  const prevFlip = window.flipCard;
+  window.flipCard = function(){ prevFlip.apply(this, arguments); const b = d.querySelector(".srs-rate"); if (b) b.style.visibility = flipped ? "" : "hidden"; };
+  const prevMove = window.moveCard;
+  window.moveCard = function(){ if (deck.length) prevMove.apply(this, arguments); };
+  function rate(r){
+    const c = current(), k = deck[ci]; if (!c || !k || !flipped) return;
+    const key = cardKey(c.id, k), gap = nextGap(((store.srs || {})[key] || {}).gap || 0, r);
+    (store.srs = store.srs || {})[key] = { due: inDays(gap), gap };
+    persist();
+    if (dueOnly) deck.splice(ci, 1); else ci = (ci + 1) % deck.length;
+    if (ci >= deck.length) ci = 0;
+    flipped = false; window.drawCard();
+  }
+
+  /* ----- Today box ----- */
+  const daysTo = date => Math.round((parseYmd(date) - parseYmd(todayStr())) / 864e5);
+  function cardCounts(){
+    let review = 0, fresh = 0, best = null, most = 0;
+    (store.custom || []).forEach(c => { let n = 0; (c.flashcards || []).forEach(k => { const x = info(c.id, k); if (!x) { fresh++; n += .001; } else if (x.due <= todayStr()) { review++; n++; } }); if (n > most) { most = n; best = c.id; } });
+    return { review, fresh, best };
+  }
+  const nextEvent = type => (store.events || []).filter(e => e.type === type && !e.done && e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const tile = (act, label, big, tip, extra) => `<button type="button" class="tdy-t${extra || ""}" data-tdy="${act}" title="${tip}"><span class="tdy-l">${label}</span>${big}</button>`;
+  const num = t => `<b>${t}</b>`;
+  /* flip clock, like the small Pomodoro one. Exams with no time count to the start of the day, deadlines to the end of it */
+  const target_ = e => { const x = parseYmd(e.date), [h, m, sec] = e.start ? e.start.split(":").map(Number) : e.type === "assignment" ? [23, 59, 59] : [0, 0]; x.setHours(h, m, sec || 0, 0); return x.getTime(); };
+  const digit = '<span class="fd"><i class="a"><s></s></i><i class="b"><s></s></i><i class="c"><s></s></i><i class="e"><s></s></i></span>';
+  const clock = at => `<span class="fclock" data-at="${at}">${[["d", "DAYS"], ["h", "HRS"], ["m", "MIN"], ["s", "SEC"]].map(([u, n]) => `<span class="fu" data-u="${u}"><span class="fn">${digit}${digit}</span><span class="fl">${n}</span></span>`).join("")}</span>`;
+  function setDigit(el, v){
+    const old = el.dataset.v; if (old === v) return; el.dataset.v = v;
+    const [a, b, c, e] = [...el.querySelectorAll("s")];
+    if (old === undefined || matchMedia("(prefers-reduced-motion: reduce)").matches) { a.textContent = b.textContent = c.textContent = e.textContent = v; el.classList.remove("go"); return; }
+    a.textContent = e.textContent = v; b.textContent = c.textContent = old;
+    el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");
+  }
+  function tick(){
+    d.querySelectorAll("#pjToday .fclock").forEach(box => {
+      let n = Math.max(0, Math.floor((+box.dataset.at - Date.now()) / 1000));
+      const v = { d: Math.floor(n / 86400), h: Math.floor(n / 3600) % 24, m: Math.floor(n / 60) % 60, s: n % 60 };
+      box.querySelectorAll(".fu").forEach(u => {
+        const t = String(v[u.dataset.u]).padStart(2, "0"), row = u.querySelector(".fn");
+        while (row.children.length < t.length) row.insertAdjacentHTML("beforeend", digit);
+        while (row.children.length > t.length) row.lastElementChild.remove();
+        [...row.children].forEach((el, i) => setDigit(el, t[i]));
+      });
+    });
+  }
+  function todayHtml(){
+    const out = [], s = window.pjStreakInfo && window.pjStreakInfo();
+    if (s) out.push(tile("streak", "Streak", num(s.run + " day" + (s.run === 1 ? "" : "s")), esc(s.text.replace(/^(✅|🔥)\s*/u, ""))));
+    const n = cardCounts();
+    out.push(tile("cards", "Cards", num(n.review + " to review"), "Cards due today"));
+    [["midterm", "Next exam", "Add your exam date"], ["assignment", "Next deadline", "Add a deadline"]].forEach(([type, label, none]) => {
+      const e = nextEvent(type);
+      if (!e) return out.push(tile("cal", label, num("None"), none));
+      out.push(tile("ev:" + e.date, label, clock(target_(e)), esc(e.title) + " · " + fmtDay(e.date) + (e.start ? ", " + t12(e.start) : ""), daysTo(e.date) <= 3 ? " soon" : ""));
+    });
+    return out.join("");
+  }
+  function drawToday(){
+    const body = $("hbody"); if (!body) return;
+    let box = body.querySelector("#pjToday");
+    if (RO || hFolder || hQ.trim()) { if (box) box.remove(); return; }
+    if (!box) { box = d.createElement("div"); box.id = "pjToday"; const bar = body.querySelector(".hm-bar"); if (bar) bar.after(box); else body.prepend(box); }
+    const h = '<div class="hm-sec">Today</div><div class="tdy">' + todayHtml() + "</div>";
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
+    tick();
+  }
+  const prevRefresh = window.hRefresh;
+  window.hRefresh = function(){ prevRefresh.apply(this, arguments); drawToday(); };
+  setInterval(() => { if (!d.hidden && target("home")) drawToday(); }, 1000);
+
+  /* ----- review by subject: pick subjects, then review their cards without opening each chapter ----- */
+  let rv = null;   /* { off: subjects not picked, queue: cards in this session or null, i, flip, done } */
+  const subjectOf = c => hSubj(c) || "Other";
+  function subjects(){
+    const m = new Map();
+    (store.custom || []).forEach(c => (c.flashcards || []).forEach(k => {
+      const name = subjectOf(c), g = m.get(name) || m.set(name, { name, due: [], fresh: [] }).get(name), x = info(c.id, k);
+      if (!x) g.fresh.push({ cid: c.id, k }); else if (x.due <= todayStr()) g.due.push({ cid: c.id, k });
+    }));
+    return [...m.values()].sort((a, b) => b.due.length - a.due.length || a.name.localeCompare(b.name));
+  }
+  const picked = () => subjects().filter(g => !rv.off.has(g.name));
+  /* a normal page inside Home, like Upload: the top widget stays, with a back icon and a title */
+  function openReview(){
+    const v = target("home"); if (!v) return;
+    rv = { off: new Set(), queue: null }; v.innerHTML = '<div id="pjReview"></div>'; drawReview(); window.scrollTo(0, 0);
+  }
+  function closeReview(){ rv = null; go("home"); }
+  function drawReview(){
+    const pg = d.getElementById("pjReview"); if (!pg || !rv) return;
+    const head = '<div class="hm-nb">' + HM_BACK.replace('onclick="hBackNote()"', 'data-rv="back"') + '<h1 class="pg-title">Review cards</h1></div>';
+    const none = '<div class="card empty"><h2>No cards to review today</h2></div>';
+    if (!rv.queue) {
+      const all = subjects().filter(g => g.due.length), due = picked().reduce((n, g) => n + g.due.length, 0);
+      pg.innerHTML = head + '<div class="rv-in">' + (all.length ? all.map(g => `<button type="button" class="rv-sub${rv.off.has(g.name) ? "" : " on"}" data-rv="sub" data-n="${esc(g.name)}" aria-pressed="${!rv.off.has(g.name)}"><i></i><span><b>${esc(g.name)}</b><small>${g.due.length} to review</small></span></button>`).join("") +
+        `<div class="rv-go"><button type="button" class="btn alt bigmid" data-rv="due"${due ? "" : " disabled"}>Review (${due})</button></div>` : none) + "</div>";
+      return;
+    }
+    const it = rv.queue[rv.i];
+    if (!it) { pg.innerHTML = head + '<div class="rv-in">' + (subjects().some(g => g.due.length) ? `<div class="card empty"><h2>Done 🎉</h2><p>${rv.done} card${rv.done === 1 ? "" : "s"} reviewed. Go back for the other subjects.</p></div>` : none) + "</div>"; return; }
+    const c = store.custom.find(x => x.id === it.cid), old = (info(it.cid, it.k) || {}).gap || 0;
+    pg.innerHTML = head + `<div class="rv-in"><div class="rv-top"><span><b>${esc(subjectOf(c))}</b> · ${esc(plain(c.title))} · ${rv.queue.length - rv.i} left</span><button type="button" class="btn small" data-rv="notes">Notes</button></div>
+      <div class="cardwrap"><button type="button" class="flash${rv.flip ? " flipped" : ""}" data-rv="flip" aria-label="Flip card"><span class="face front">${clean(it.k.front)}</span><span class="face back">${clean(it.k.back)}</span></button></div>
+      <div class="srs-rate"${rv.flip ? "" : ' style="visibility:hidden"'}>${[["hard", "Hard"], ["good", "Good"], ["easy", "Easy"]].map(([r, n]) => `<button type="button" class="btn srs-${r}" data-rv="rate" data-r="${r}"><b>${n}</b><small>${gapText(nextGap(old, r))}</small></button>`).join("")}</div></div>`;
+  }
+  function reviewClick(t){
+    const a = t.dataset.rv;
+    if (a === "back") { if (!rv.queue) return closeReview(); rv.queue = null; }
+    else if (a === "sub") { const name = t.dataset.n; if (!rv.off.delete(name)) rv.off.add(name); }
+    else if (a === "due") { rv.queue = picked().flatMap(g => g.due); rv.i = 0; rv.done = 0; rv.flip = false; }
+    else if (a === "flip") { rv.flip = !rv.flip; t.classList.toggle("flipped", rv.flip); const b = d.querySelector("#pjReview .srs-rate"); if (b) b.style.visibility = rv.flip ? "" : "hidden"; return; }
+    else if (a === "rate") { if (!rv.flip) return; const it = rv.queue[rv.i], key = cardKey(it.cid, it.k), gap = nextGap(((store.srs || {})[key] || {}).gap || 0, t.dataset.r); (store.srs = store.srs || {})[key] = { due: inDays(gap), gap }; persist(); rv.i++; rv.done++; rv.flip = false; }
+    else if (a === "notes") { const cid = rv.queue[rv.i].cid; rv = null; store.selected = cid; persist(true); return go("explain"); }
+    drawReview();
+  }
+  const prevChapters = window.renderChapters;
+  window.renderChapters = function(){
+    prevChapters.apply(this, arguments);
+    const v = target("chapters"), b = v && !editingId && v.querySelector(".cr-nb > .hm-back"); if (b) b.remove();
+  };
+  d.addEventListener("keydown", e => { if (e.key === "Escape" && rv && d.getElementById("pjReview")) closeReview(); });
+
+  d.addEventListener("click", e => {
+    const v = rv && e.target.closest && e.target.closest("#pjReview [data-rv]");
+    if (v) return reviewClick(v);
+    const r = e.target.closest && e.target.closest("[data-srs]");
+    if (r) { const a = r.dataset.srs; if (a === "due" || a === "all") { dueOnly = a === "due"; load(); } else rate(a); return; }
+    const t = e.target.closest && e.target.closest("[data-tdy]"); if (!t) return;
+    const a = t.dataset.tdy;
+    if (a === "streak") window.pjStreakInfo().open();
+    else if (a === "cards") openReview();
+    else { go("calendar"); if (a.startsWith("ev:")) calPick(a.slice(3)); }
+  });
+
+  const css = d.createElement("style");
+  css.textContent = ".tdy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:8px}@media (max-width:1000px){.tdy{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:600px){.tdy{gap:10px}.tdy .tdy-t:has(.fclock){grid-column:1/-1}}" +
+    "html:not(#g):not(#h) body .tdy-t{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;text-align:center;min-width:0;padding:10px 8px;border-radius:22px;border:1px solid var(--g-edge,var(--line));background:linear-gradient(var(--g-bg),var(--g-bg)),var(--g-base,var(--bg));box-shadow:var(--g-shadow),var(--g-hi);color:var(--ink);font:inherit;cursor:pointer}" +
+    ".tdy-l{font:700 .75rem var(--head);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}.tdy-t>b{font:800 1.2rem/40px var(--head)}.tdy-t small{color:var(--muted);overflow-wrap:anywhere}" +
+    "html:not(#g):not(#h) body .tdy-t.soon{border-color:#E5484D}.tdy-t.soon .fd{color:#ff5252}" +
+    ".fclock{display:flex;gap:5px;justify-content:center}.fu{display:flex;flex-direction:column;align-items:center;gap:3px}.fl{font:700 8px var(--head);letter-spacing:.12em;color:var(--muted)}" +
+    ".fn{display:flex;padding:0 3px;border-radius:9px;overflow:hidden;border:1px solid rgba(255,255,255,.16);padding:0 6px!important;background:#161616;font:700 17px/1 \"Oswald\",\"Roboto Condensed\",\"Arial Narrow\",sans-serif;color:#fff;position:relative}" +
+    ".fn::after{content:\"\";position:absolute;z-index:3;left:0;right:0;top:50%;height:1px;background:#050505}" +
+    ".fd{position:relative;display:block;width:.62em;height:28px;perspective:4em}.fd i{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:#161616;font-style:normal;backface-visibility:hidden}" +
+    ".fd s{display:block;height:28px;line-height:28px;text-align:center;text-decoration:none}.fd .a,.fd .c{top:0;transform-origin:bottom}.fd .b,.fd .e{bottom:0;transform-origin:top}.fd .b s,.fd .e s{margin-top:-14px}.fd .e{transform:rotateX(90deg)}" +
+    ".fd.go .c{animation:pjTop .25s ease-in forwards}.fd.go .e{animation:pjBot .25s .25s ease-out forwards}" +
+    ".srs-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:10px}.srs-rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}" +
+    "html body .srs-rate .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px}html body .srs-rate small{font-size:.75rem;opacity:.75;text-transform:none}html body .srs-hard b{color:#E5484D}html body .srs-good b{color:#C77700}html body .srs-easy b{color:#1E9E68}" +
+    ".pjrule{margin:-8px 0 18px;line-height:1.8;color:var(--muted);font-size:.95rem}.pjrule b{color:var(--ink)}";
+  css.textContent += ".rv-in{margin-top:18px}" +
+    "html:not(#g):not(#h) body .rv-sub{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin:0 0 10px;padding:14px 18px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}" +
+    ".rv-sub b,.rv-sub small{display:block}.rv-sub small{color:var(--muted)}.rv-sub i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--muted)}.rv-sub.on i{border-color:#1E9E68;background:#1E9E68;box-shadow:inset 0 0 0 3px var(--card)}" +
+    ".rv-go{display:flex;gap:10px;justify-content:center;margin-top:18px}.rv-go .btn:disabled{opacity:.4;cursor:default}" +
+    ".rv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;color:var(--muted)}#pjReview .flash{border:1px solid var(--line);border-radius:28px;background:var(--card)}";
+  d.head.appendChild(css);
+  if (target("home") || target("cards") || target("chapters")) go(page);
 })();
 </script>
 </body>
