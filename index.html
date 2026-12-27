@@ -10673,13 +10673,13 @@ function pjBook(o){
     const d = tp; tp = null; if (d && Z > 1.02 && e.pointerType === "touch" && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10 && Date.now() - d.t <= 600) { if (isDbl(e.clientX, e.clientY)) setZ(1); return; } if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
     if (d.tg.closest && d.tg.closest("a,button,input,textarea,[contenteditable],.sn-mark,.sn-pin")) return;
     const rc = view.getBoundingClientRect(), x = (e.clientX - rc.left) / Math.max(1, rc.width);
-    if (x >= 0.25 && x <= 0.75) { if (isDbl(e.clientX, e.clientY)) toggleInfo(); return; }
+    if (x >= 0.25 && x <= 0.75) { if (e.pointerType === "mouse" ? isDbl(e.clientX, e.clientY) : !d.sel && !selIn()) toggleInfo(); return; }
     if (d.sel || selIn()) return;
     if (x < 0.25) go(flipped - 1, true); else go(flipped + 1, true);
   });
   /* full screen is a DOUBLE tap on the middle of the page (or on the bar). A single tap does nothing, so it never flashes on and off. */
   let lastTap = null; const isDbl = (x, y) => { const n = Date.now(), d = lastTap && n - lastTap.t < 450 && Math.hypot(x - lastTap.x, y - lastTap.y) < 48; lastTap = d ? null : { t: n, x, y }; return !!d; };
-  info.addEventListener("pointerup", e => { if (e.isPrimary && isDbl(e.clientX, e.clientY)) setFocus(false); });
+  info.addEventListener("pointerup", e => { if (e.isPrimary && (e.pointerType !== "mouse" || isDbl(e.clientX, e.clientY))) setFocus(false); });
   let sx = 0, sy = 0, st = 0, pz = null, eL0 = true, eR0 = true;
   const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; eL0 = view.scrollLeft <= 2; eR0 = view.scrollLeft + view.clientWidth >= view.scrollWidth - 2; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
@@ -12335,10 +12335,13 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     ".rv-open b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:#E5484D;color:#fff;font:700 .7rem/18px var(--head)}html body .hm-nb:has(.rv-open) .hm-rt{margin-left:8px!important}";
   css.textContent += "html body .hc .hc-t:has(.hc-pct){display:flex!important;align-items:center;justify-content:space-between;gap:8px}.hc-t .hc-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hc-t .hc-pct{flex:none;font:600 .75rem var(--head);font-style:normal;padding:3px 9px;border-radius:999px;background:rgba(127,127,127,.16);color:var(--muted)}";
   /* phone: wherever the navigation bar is, the header is too (Notes, Cards, Quiz, Game). It scrolls away so the page tools can stay pinned */
-  css.textContent += "@media (max-width:600px){html:is([data-pg=explain],[data-pg=cards],[data-pg=quiz],[data-pg=game]):not(#g):not(#h):not(#i) body:not(:has(#docReader)) .layoutbar#layoutbar{display:flex!important;position:relative!important;top:0!important}}" +
+  css.textContent += "@media (max-width:600px){html:is([data-pg=explain],[data-pg=cards],[data-pg=quiz],[data-pg=game]):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body:not(:has(#docReader)) .layoutbar#layoutbar{display:flex!important;position:relative!important;top:0!important}html[data-pg=explain]:not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j) body:not(:has(#docReader)) .layoutbar#layoutbar{position:sticky!important;top:calc(env(safe-area-inset-top,0px) + 6px)!important;z-index:61!important;transform:none!important}html[data-pg=explain]:not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body #main .hm-nb:has(.hm-ns){top:calc(env(safe-area-inset-top,0px) + var(--pj-hh,60px) + 12px)!important}}" +
     ".hrw-d{align-self:center;white-space:nowrap;font:600 .75rem var(--head);color:var(--muted)}" +
     "@media (max-width:600px){.hrw-d{text-align:right;font-size:.68rem;line-height:1.3}.hrw-d>span{display:block}}";
   d.head.appendChild(css);
+  /* the search bar sits right under the pinned header, whatever its height */
+  const hh = d.getElementById("layoutbar");
+  if (hh && window.ResizeObserver) new ResizeObserver(() => { if (hh.offsetHeight) d.documentElement.style.setProperty("--pj-hh", hh.offsetHeight + "px"); }).observe(hh);
   if (target("home") || target("cards") || target("chapters")) go(page);
 })();
 </script>
