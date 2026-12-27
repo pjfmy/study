@@ -10259,7 +10259,7 @@ html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{paddin
   window.pjFocusToggle = () => { sync(); if (reading() && !document.querySelector(".bv-host")) toggle(innerWidth / 2, innerHeight / 2); };
 
   const hasSel = () => { const s = getSelection(); return !!s && !s.isCollapsed && String(s).trim().length > 0; };
-  let st = null, last = -1e9, mt = 0;
+  let st = null, last = -1e9, mt = 0, tap1 = null;
   addEventListener("pointerdown", e => {
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) { st = null; return; }
     st = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, sel: hasSel(), mv: false };
@@ -10276,10 +10276,26 @@ html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{paddin
     if (e.clientX >= root.clientWidth) return;
     const x = e.clientX, y = e.clientY;
     const go = () => { const n = performance.now(); if (n - last < 250 || hasSel() || !reading()) return; last = n; toggle(x, y); };
-    if (e.pointerType === "mouse") { clearTimeout(mt); mt = setTimeout(go, 240); } else go();   /* mouse waits a moment so a double click can still select a word */
+    if (e.pointerType === "mouse") { clearTimeout(mt); mt = setTimeout(go, 240); } else {   /* finger: two quick taps in the same place */
+      if (tap1 && e.timeStamp - tap1.t < 450 && Math.hypot(x - tap1.x, y - tap1.y) < 48) { tap1 = null; go(); } else tap1 = { t: e.timeStamp, x: x, y: y };
+    }   /* mouse waits a moment so a double click can still select a word */
   }, true);
 })();
 </script>
+<style id="pj-notes-bars">
+html[data-pg="explain"]:not(.ah-off) body #layoutbar.layoutbar{z-index:70!important}
+/* PC, Notes only: no calendar strip, the bar sits near the top edge.
+   When the header comes down, the bar moves just under it, so they meet and never overlap. */
+html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body :is(#toprow,#widget){display:none!important}
+html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body #main{padding-top:6px!important;transition:padding-top .25s ease}
+html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body #main .hm-nb{margin-top:0!important;top:6px!important;transition:top .25s ease}
+html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):has(#layoutbar:not(.ah-hide)) body #main{padding-top:57px!important}
+html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):has(#layoutbar:not(.ah-hide)) body #main .hm-nb{top:57px!important}
+/* dark theme: solid dark header over the white pages of Notes (PC and phone), and the bottom bar on phone */
+html[data-theme="dark"][data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body #layoutbar.layoutbar{background:#121212!important}
+@media (max-width:600px){html[data-theme="dark"][data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body :is(#layoutbar.layoutbar,nav){background:#121212!important}}
+html[data-pg="explain"] :is(.bk-page,.bv-view){touch-action:manipulation}
+</style>
 <style id="pj-pomo-fix">
 /* ===== POMODORO: no dark patches, lighter page, timer settings on top, mode tabs at the bottom ===== */
 /* big blurred shadows were clipped by the Material / Tasks columns (that was the dark box), and dozens of blur layers made scrolling heavy */
@@ -10673,13 +10689,13 @@ function pjBook(o){
     const d = tp; tp = null; if (d && Z > 1.02 && e.pointerType === "touch" && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 10 && Date.now() - d.t <= 600) { if (isDbl(e.clientX, e.clientY)) setZ(1); return; } if (!d || Z > 1.02 || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
     if (d.tg.closest && d.tg.closest("a,button,input,textarea,[contenteditable],.sn-mark,.sn-pin")) return;
     const rc = view.getBoundingClientRect(), x = (e.clientX - rc.left) / Math.max(1, rc.width);
-    if (x >= 0.25 && x <= 0.75) { if (e.pointerType === "mouse" ? isDbl(e.clientX, e.clientY) : !d.sel && !selIn()) toggleInfo(); return; }
+    if (x >= 0.25 && x <= 0.75) { if (isDbl(e.clientX, e.clientY)) toggleInfo(); return; }
     if (d.sel || selIn()) return;
     if (x < 0.25) go(flipped - 1, true); else go(flipped + 1, true);
   });
   /* full screen is a DOUBLE tap on the middle of the page (or on the bar). A single tap does nothing, so it never flashes on and off. */
   let lastTap = null; const isDbl = (x, y) => { const n = Date.now(), d = lastTap && n - lastTap.t < 450 && Math.hypot(x - lastTap.x, y - lastTap.y) < 48; lastTap = d ? null : { t: n, x, y }; return !!d; };
-  info.addEventListener("pointerup", e => { if (e.isPrimary && (e.pointerType !== "mouse" || isDbl(e.clientX, e.clientY))) setFocus(false); });
+  info.addEventListener("pointerup", e => { if (e.isPrimary && isDbl(e.clientX, e.clientY)) setFocus(false); });
   let sx = 0, sy = 0, st = 0, pz = null, eL0 = true, eR0 = true;
   const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   view.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = selIn() ? 0 : Date.now(); pz = null; eL0 = view.scrollLeft <= 2; eR0 = view.scrollLeft + view.clientWidth >= view.scrollWidth - 2; } else if (e.touches.length === 2) { pz = { d: Math.max(1, pd(e.touches)), z: Z }; st = 0; } }, { passive: true });
@@ -12339,6 +12355,9 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     ".hrw-d{align-self:center;white-space:nowrap;font:600 .75rem var(--head);color:var(--muted)}" +
     "@media (max-width:600px){.hrw-d{text-align:right;font-size:.68rem;line-height:1.3}.hrw-d>span{display:block}}";
   d.head.appendChild(css);
+  /* book view: fit the page again once the header has pushed the bar down or let it go back */
+  const hd = d.getElementById("layoutbar");
+  if (hd) { let was = hd.classList.contains("ah-hide"); new MutationObserver(() => { const now = hd.classList.contains("ah-hide"); if (now === was) return; was = now; if (d.querySelector(".bv-host")) setTimeout(() => dispatchEvent(new Event("resize")), 300); }).observe(hd, { attributes: true, attributeFilter: ["class"] }); }
   /* the search bar sits right under the pinned header, whatever its height */
   const hh = d.getElementById("layoutbar");
   if (hh && window.ResizeObserver) new ResizeObserver(() => { if (hh.offsetHeight) d.documentElement.style.setProperty("--pj-hh", hh.offsetHeight + "px"); }).observe(hh);
