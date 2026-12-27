@@ -10291,6 +10291,14 @@ html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#
 html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i) body #main .hm-nb{margin-top:0!important;top:6px!important;transition:top .25s ease}
 html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):has(#layoutbar:not(.ah-hide)) body #main{padding-top:57px!important}
 html[data-pg="explain"]:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):has(#layoutbar:not(.ah-hide)) body #main .hm-nb{top:57px!important}
+/* the Home path bar must not show through on top of the PDF viewer */
+html body:has(#docReader) #main :is(.hm-bar,.hm-nb){visibility:hidden!important}
+/* PC PDF viewer: same as Notes. No calendar strip, bar near the top edge, and the bar moves under the header */
+html:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j) body #docReader .wstrip{display:none!important}
+html:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j) body #docReader .pd-body{padding-top:6px!important;transition:padding-top .25s ease}
+html:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j) body #docReader .pd-top{position:sticky!important;top:0!important;margin-top:0!important;padding-top:0!important;transition:top .25s ease}
+html:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j) body #docReader .pd-head{display:contents!important}
+html:not(.ah-off):not(.pj-focus):not(.bv-focus):not(#g):not(#h):not(#i):not(#j):has(#layoutbar:not(.ah-hide)) body #docReader .pd-body{padding-top:57px!important}
 /* dark theme: solid dark header over the white pages of Notes (PC and phone), and the bottom bar on phone */
 html[data-theme="dark"][data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body #layoutbar.layoutbar{background:#121212!important}
 @media (max-width:600px){html[data-theme="dark"][data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body :is(#layoutbar.layoutbar,nav){background:#121212!important}}
