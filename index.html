@@ -2198,7 +2198,7 @@ async function openFolder(startIn){
 }
 
 /* Open current folder: the folder picker opens inside the folder that is connected now */
-function openCurrentFolder(){ return openFolder(true); }
+
 /* Open new file: choose another pjfmy data file; it becomes the connected file */
 async function openNewFile(){
   if (!("showOpenFilePicker" in window)) { const i = document.createElement("input"); i.type = "file"; i.accept = ".html,text/html"; i.onchange = () => openFromInput(i); i.click(); return; }
@@ -2375,11 +2375,7 @@ function setActive(k){
   active = k; page = layout[k]; markNav();
   $("secA").classList.toggle("act", k === "a"); $("secB").classList.toggle("act", k === "b");
 }
-function setLayout(m){
-  if (m === "single") { layout.a = layout[layout.split ? active : "a"]; layout.split = false; active = "a"; }
-  else if (!layout.split) { layout.split = true; if (!layout.b || layout.b === layout.a) layout.b = PARTNER[layout.a]; }
-  saveLayout(); renderLayout();
-}
+
 function setPanePage(k, p){
   if (layout[k] === "chapters" && p !== "chapters" && !leaveOk()) { renderLayout(); return; }
   const o = k === "a" ? "b" : "a";
@@ -2946,20 +2942,8 @@ const bdb = (mode, fn, quiet) => bdbRaw(mode, fn, quiet).then(r => Array.isArray
 let pendingBook = null, drPdfUrl = "";
 const isPdf = f => /\.pdf$/i.test(f.name || "") || f.type === "application/pdf";
 const bkSize = b => !b ? "0 KB" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
-function pickBookFile(inp){
-  const f = inp.files[0]; inp.value = ""; if (!f) return;
-  if (!isPdf(f)) { alert("Choose a PDF file. Only PDF files can be uploaded here."); return; }
-  pendingBook = f; $("bookInfo").textContent = f.name + " \u00b7 " + bkSize(f.size);
-  if (!$("bookTitle").value.trim()) $("bookTitle").value = f.name.replace(/\.[^.]+$/, "");
-}
-async function saveBook(){
-  const f = pendingBook; if (!f) { alert("Choose a PDF file first."); return; }
-  try {
-    const rec = { id: "bk" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: $("bookTitle").value.trim() || f.name, name: f.name, kind: "pdf", size: f.size, added: Date.now(), blob: f };
-    await bdb("readwrite", s => s.put(rec));
-    pendingBook = null; go("home");
-  } catch (e) { alert("Could not save this PDF. " + e.message); }
-}
+
+
 async function loadBookList(){
   const box = $("bookList"); if (!box) return;
   let list = []; try { list = await bdb("readonly", s => s.getAll()) || []; } catch (e) {}
@@ -3485,16 +3469,7 @@ function evStatus(e){
 const evColor = e => STATUS[evStatus(e)][1];
 const legendHtml = () => `<div class="legend">${Object.values(STATUS).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>`;
 const evRow = (e, click, acts) => { const st = STATUS[evStatus(e)], ty = EV_TYPES[e.type] || EV_TYPES.other; return `<div class="ev" onclick="${click}"><i style="background:${ty[1]}"></i><div><b>${esc(e.title)}</b><small>${fmtDay(e.date)} \u00b7 ${evTime(e)} \u00b7 ${evWhenH(e)}</small><small><span class="stlab" style="color:${st[1]}">${st[0]}</span> \u00b7 <span class="stlab" style="color:${ty[1]}">${ty[0]}</span></small>${e.note ? `<small>${esc(e.note)}</small>` : ""}${acts ? `<div class="evact"><button type="button" class="btn small" onclick="event.stopPropagation();evEditStart('${e.id}')">Edit</button><button type="button" class="btn small danger" onclick="event.stopPropagation();evDelete('${e.id}')">Delete</button></div>` : ""}</div></div>`; };
-function monthGrid(y, m, sel, click, mini){
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), t = todayStr();
-  let h = `<div class="mg${mini ? " mini" : ""}">` + ["M", "T", "W", "T", "F", "S", "S"].map((x, i) => `<span class="dow${i === 6 ? " sun" : ""}">${x}</span>`).join("");
-  for (let i = 0; i < lead; i++) h += "<span></span>";
-  for (let d = 1; d <= days; d++) {
-    const s = y + "-" + pad(m + 1) + "-" + pad(d), es = evsOn(s), wd = (lead + d - 1) % 7;
-    h += `<button class="day${s === t ? " today" : ""}${s === sel && !mini ? " sel" : ""}${wd === 6 ? " sun" : ""}" onclick="${click}('${s}')">${d}${es.length ? `<em>${es.slice(0, 3).map(e => `<u style="background:${evColor(e)}"></u>`).join("")}</em>` : ""}</button>`;
-  }
-  return h + "</div>";
-}
+
 function widgetHtml(){
   const t = todayStr(), today = evsOn(t).filter(e => !e.done), next = upcoming(1000).find(e => e.date > t), first = today[0] || next;
   const text = today.length ? "Today: " + today.map(e => "<b>" + esc(e.title) + "</b>" + (e.start ? " " + evTime(e) : "")).join(" \u00b7 ") : next ? "Next: <b>" + esc(next.title) + "</b> \u00b7 " + evWhenH(next) : "No upcoming events";
@@ -3505,8 +3480,8 @@ function renderWidget(){ try { pdCalRefresh(); } catch (e) {}
   if (w) { w.hidden = onCal; if (!onCal) w.innerHTML = widgetHtml(); }
   const u = upcoming(1)[0], n = $("calNow"); if (n) n.textContent = u ? u.title + " \u00b7 " + evWhen(u) : "No events yet";
 }
-function toggleWidget(){ store.widgetOpen = store.widgetOpen === false; persist(true); renderWidget(); }
-function wNav(d){ wM += d; if (wM < 0) { wM = 11; wY--; } if (wM > 11) { wM = 0; wY++; } renderWidget(); }
+
+
 function wPick(s){ calSel = s; evEdit = null; const d = parseYmd(s); calY = d.getFullYear(); calM = d.getMonth(); go("calendar"); }
 function refreshEvents(){ renderWidget(); ["calendar"].forEach(p => { if (target(p)) renderPage(p); }); }
 let calFilter = "all";
@@ -3562,7 +3537,7 @@ function saveEvent(){
   calSel = date; const d = parseYmd(date); calY = d.getFullYear(); calM = d.getMonth(); persist(); refreshEvents();
 }
 
-function selectOpen(id, p){ store.selected = id; persist(true); goOther(p); }
+
 function renderChapters(msg){ view = target("chapters"); if (!view) return;
   if (!draft) { draft = newDraft(); draftBase = JSON.stringify(draft); editingId = null; editSlot = null; step = 1; qType = "mcq"; pasteMode = false; }
   view.innerHTML = `
@@ -3928,15 +3903,7 @@ const noEd = () => showErr("Click inside a text box first, then use the toolbar.
 function rf(cmd, val){ const ed = $(curEdId); if (!ed) return noEd(); fmt(curEdId, cmd, val); touch(ed); }
 function rsize(v){ if (!v) return; if (!$(curEdId)) return noEd(); fmtSize(curEdId, v); }
 function rs(v){ if (!$(curEdId)) return noEd(); setSpacing(curEdId, v); }
-function stApply(k){
-  const ed = $(curEdId); if (!ed) return noEd(); focusEd(curEdId);
-  document.execCommand("formatBlock", false, k === "title" ? "<h1>" : "<p>");
-  selBlocks(ed).forEach(b => { const x = b.style; x.margin = x.lineHeight = x.fontSize = x.fontWeight = x.letterSpacing = "";
-    if (k === "ns") { x.margin = "0"; x.lineHeight = "1"; }
-    else if (k === "title") { x.fontSize = "2.3em"; x.fontWeight = "500"; x.lineHeight = "1.1"; x.margin = ".1em 0 .3em"; }
-    if (!b.getAttribute("style")) b.removeAttribute("style"); });
-  syncBar(curEdId); touch(ed);
-}
+
 function useColor(kind){ rf(kind === "fore" ? "foreColor" : "hiliteColor", kind === "fore" ? lastFore : lastHi); }
 function pickColor(kind, c){
   if (kind === "fore") {
@@ -4317,46 +4284,7 @@ function exportFolder(id){
   if (store.hmPage) d.hmPage = store.hmPage;
   download("pjfmy-" + slug(f.name) + ".html", dataHtml(d, "folder"), "text/html");
 }
-function importFile(inp){
-  const f = inp.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      if (!/id=["']pjfmy-data["']/.test(r.result) && /id=["']pjfmy-chapter["']/.test(r.result)) {   /* a chapter article written by AI */
-        const c = readChapterCode(r.result), game = c.game; delete c.game;
-        if (!confirm("IMPORT WARNING\n\nThis file is a chapter ARTICLE (written by AI), not a backup.\nChapter: " + plain(c.title) + "\nIt has " + c.questions.length + " quiz item(s), " + c.flashcards.length + " card(s)" + (game ? " and " + game.custom.length + " Game word(s)" : "") + ".\n\nIt will be added as a NEW chapter. Your other chapters are not touched.\n\nContinue?")) return;
-        editingId = null; commitChapter(c); if (mergeGameWords(store.selected, game)) persist();
-        return;
-      }
-      const info = parseFile(r.result);
-      if (info.kind === "progress") { go("chapters"); renderChapters({ err: true, text: "That is a study (progress) file. Use Import from phone on the Storage page." }); return; }
-      if (!confirm(importWarning(info, "Importing ADDS these chapters to the hub. A chapter that is already here (same ID) is REPLACED by the one in this file. Your other chapters are not touched."))) return;
-      let data = info.data, evs = [], ne = 0;
-      if (!Array.isArray(data)) {
-        if (Array.isArray(data.custom)) { const gm = data.game || {}; evs = data.events || []; data = data.custom.map(c => gm[c.id] && !c.game ? Object.assign({}, c, { game: gm[c.id] }) : c); }
-        else if (Array.isArray(data.chapters)) { evs = data.events || []; data = data.chapters; } else data = [data];
-      }
-      let n = 0;
-      if (info.data && !Array.isArray(info.data) && Array.isArray(info.data.folders)) {   /* a shared FOLDER file: bring its folders back too */
-        const ex = new Set(hF().map(x => x.id)), sr = info.data.shareRoot;
-        info.data.folders.forEach(x => { if (x && SAFE_ID.test(String(x.id || "")) && !ex.has(x.id)) hF().push(Object.assign({}, x, x.id === sr ? { parent: null } : {})); });
-        const lk = info.data.hmLook; if (lk && typeof lk === "object") { store.hmLook = store.hmLook || {}; Object.keys(lk).forEach(k => { if (!store.hmLook[k]) store.hmLook[k] = lk[k]; }); }
-      }
-      data.forEach(c => {
-        if (!c || !c.title || !Array.isArray(c.questions)) return;
-        normalize(c); c.id = c.id || "c" + Date.now() + n; if (c.folder && !hF().some(x => x.id === c.folder)) c.folder = null;
-        if (c.game && typeof c.game === "object") (store.game = store.game || {})[c.id] = c.game;
-        delete c.game;
-        const i = store.custom.findIndex(x => x.id === c.id);
-        if (i >= 0) store.custom[i] = c; else store.custom.push(c);
-        n++;
-      });
-      evs.forEach(e => { if (!e || !e.title || !e.date) return; if (!SAFE_ID.test(String(e.id || ""))) e.id = uid("e"); const k = store.events.findIndex(x => x.id === e.id); if (k >= 0) store.events[k] = e; else store.events.push(e); ne++; });
-      persist(); renderWidget(); go("chapters"); renderChapters({ err: !n && !ne, text: n || ne ? "Imported " + n + " chapter(s)" + (ne ? " and " + ne + " event(s)" : "") + "." : "No valid chapters found in that file." });
-    } catch(e) { go("chapters"); renderChapters({ err: true, text: "Could not read that file. " + (e.message || "") }); }
-  };
-  r.readAsText(f); inp.value = "";
-}
+
 function deleteChapter(id){}   /* replaced by Trash, at the end of the page */
 
 /* ==========================================================================
@@ -6627,16 +6555,8 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
         list.map(e => `<div class="pm-hrow"><b>${fmtMin(e.min)}</b><span>${esc(whatFocus(e))}</span><small>${up12(new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }))}${e.src === "phone" ? " &middot; Phone" : e.src === "offline" ? " &middot; Offline" : ""}</small></div>`).join("");
     }).join("") + (log.length > 120 ? `<p class="pm-note">Showing the latest 120 of ${log.length} sessions.</p>` : "");
   }
-  function weekHtml() {
-    const log = store.pomoLog || [], days = [];
-    for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5), k = ymd(d); days.push({ n: d.toLocaleDateString([], { weekday: "short" }), m: log.filter(e => ymd(new Date(e.t)) === k).reduce((s, e) => s + e.min, 0) }); }
-    const mx = Math.max(30, ...days.map(x => x.m));
-    return '<div class="pm-week" role="img" aria-label="Focus minutes in the last 7 days">' + days.map(x => `<span title="${x.m} min"><i style="height:${Math.max(4, Math.round(x.m / mx * 44))}px"></i><small>${esc(x.n)}</small></span>`).join("") + "</div>";
-  }
-  function tilesHtml() {
-    const log = store.pomoLog || [], td = todayStr(), today = log.filter(e => ymd(new Date(e.t)) === td), sum = a => a.reduce((m, e) => m + e.min, 0);
-    return `<div class="pm-tiles"><div class="pm-tile"><b>${today.length}</b><small>Sessions today</small></div><div class="pm-tile"><b>${fmtMin(sum(today))}</b><small>Focus today</small></div><div class="pm-tile"><b>${log.length}</b><small>All sessions</small></div><div class="pm-tile"><b>${fmtMin(sum(log))}</b><small>All time</small></div></div>` + weekHtml();
-  }
+  
+  
   const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
@@ -6987,9 +6907,11 @@ if (!RO && !PHONE && window.indexedDB) (function(){
   if (!lb || !nav) return;
   const on = !window.matchMedia || matchMedia("(hover:hover) and (pointer:fine)").matches;
   let hTop = false, hBot = false, timer = 0, my = -1, openT = 0;   /* my = last mouse height */
-  const TOPZ = 12, BOTZ = 68;   /* how close to the top / bottom edge the mouse must be (pixels) */
+  const TOPZ = 40, BOTZ = 96;   /* how close to the top / bottom edge the mouse must be (pixels) */
   if (!on) root.classList.add("ah-off");
-  const sync = () => { root.style.setProperty("--lbh", (on ? 0 : lb.offsetHeight) + "px"); lb.classList.toggle("ah-hide", hTop); nav.classList.toggle("ah-hide", hBot); };
+  const sync = () => { root.style.setProperty("--lbh", (on ? 0 : lb.offsetHeight) + "px"); const reading = root.dataset.pg === "explain" || !!document.getElementById("docReader"); lb.classList.toggle("ah-hide", reading || hTop); nav.classList.toggle("ah-hide", reading || hBot); };
+  /* Notes and viewer: the mouse cannot open either bar, so nothing moves */
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-pg"] }); new MutationObserver(sync).observe(document.body, { childList: true });
   const busy = () => lb.matches(":hover,:focus-within") || nav.matches(":hover,:focus-within");
   const hideAll = () => {
     if (!on) return;
@@ -7003,7 +6925,7 @@ if (!RO && !PHONE && window.indexedDB) (function(){
   window.addEventListener("mousemove", e => {
     if (!on) return;
     const y = e.clientY, H = window.innerHeight; my = y;
-    if (y <= TOPZ && hTop) { if (!openT) openT = setTimeout(() => { openT = 0; if (my <= TOPZ && hTop) { hTop = false; sync(); } }, 320); }   /* only the very top edge, and only if the mouse rests there */
+    if (y <= TOPZ && hTop) { if (!openT) openT = setTimeout(() => { openT = 0; if (my <= TOPZ && hTop) { hTop = false; sync(); } }, 80); }   /* only the very top edge, and only if the mouse rests there */
     else if (y > TOPZ && openT) { clearTimeout(openT); openT = 0; }
     if (y >= H - BOTZ && hBot) { hBot = false; sync(); }
     if (!hTop || !hBot) later(700);
@@ -7229,8 +7151,8 @@ async function hOpenImg(id){
   d.onclick = e => { if (e.target === d) d.remove(); }; document.body.appendChild(d);
 }
 /* ----- Arrange: free (magazine) layout, every card movable and resizable with the mouse ----- */
-function hArrange(){ const l = hLay(hFolder); l.mode = l.mode === "free" ? "grid" : "free"; persist(); hRefresh(); }
-function hResetLay(){ if (!confirm("Reset the layout of this page?")) return; hLay(hFolder).pos = {}; persist(); hRefresh(); }
+
+
 document.addEventListener("pointerdown", e => {
   const el = e.target.closest && e.target.closest(".hm .fr"); if (!el || e.button !== 0 || e.target.closest(".hm-dots")) return;
   const id = el.dataset.id, p = hLay(hFolder).pos[id]; if (!p) return;
@@ -7361,14 +7283,8 @@ function hSaveLook(){
 }
 function hLookReset(){ if (store.hmLook) delete store.hmLook[hDraft.id]; const f = hDraft.k === "f" && hFolderById(hDraft.id); if (f) delete f.color; persist(); hDlgClose(); hRefresh(); }
 /* Style: look of the whole page */
-function hPageSet(o){ store.hmPage = Object.assign(store.hmPage || {}, o); Object.keys(store.hmPage).forEach(k => { if (store.hmPage[k] === undefined || store.hmPage[k] === "") delete store.hmPage[k]; }); persist(); hApplyPage(); }
-function hPageDlg(){
-  const p = store.hmPage || {};
-  hDlg(`<h3>Style</h3><div class="hdl">Background</div><div class="hrow l"><input type="color" value="${p.bg || "#ffffff"}" oninput="hPageSet({bg:this.value})" aria-label="Background colour"><button class="hm-btn" onclick="hPageSet({bg:''})">Default</button></div>
-    <div class="hdl">Font</div>${hSel("hpf", p.font || "", [["", "Default"], ["mono", "Mono"], ["sans", "Sans"], ["serif", "Serif"]]).replace("<select", '<select onchange="hPageSet({font:this.value})"')}
-    <div class="hdl">Roundness of all cards</div><input type="range" min="0" max="36" value="${p.radius === undefined ? 18 : p.radius}" oninput="hPageSet({radius:+this.value})">
-    <div class="hrow"><button class="hm-btn pri" onclick="hDlgClose()">Done</button></div>`);
-}
+
+
 const hSzC = new Map();
 const hCSize = c => { const k = c.id + ":" + (c.updated || 0); if (!hSzC.has(k)) { let n = 0; try { n = new Blob([JSON.stringify(c)]).size; } catch (e) {} hSzC.set(k, n); } return hSzC.get(k); };
 const hSizeTxt = b => b ? bkSize(b) : "0 KB";
@@ -12372,5 +12288,14 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
   if (target("home") || target("cards") || target("chapters")) go(page);
 })();
 </script>
+<style id="pj-read-mode">
+/* Notes and viewer: header and navigation bar are not allowed, on every device */
+html[data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body:not(#k):not(#l) :is(nav,#layoutbar),
+html:not(#g):not(#h):not(#i):not(#j) body:has(#docReader):not(#k):not(#l) :is(nav,#layoutbar){display:none!important}
+html[data-pg="explain"],html:has(#docReader){--lbh:0px!important}
+html:not(#g):not(#h):not(#i):not(#j) body #docReader{padding-top:0!important;padding-bottom:0!important;--pdt:10px!important}
+html:not(#g):not(#h):not(#i):not(#j) body #docReader .pd-top{top:6px!important}
+html[data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body #main .hm-nb{top:6px!important}
+</style>
 </body>
 </html>
