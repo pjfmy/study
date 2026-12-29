@@ -4386,6 +4386,69 @@ function TypeGameKit(){
 .tg-miss-item b{display:block;font-family:var(--head,system-ui,sans-serif)}
 .tg-miss-item span{color:var(--muted,#5B6783);font-size:.9rem}
 @media(prefers-reduced-motion:reduce){.tg-bad,.tg-ok,.tg-caret{animation:none}}
+html:not(#g) body .tg-over .tg-word.tg-near{border-color:var(--bad,#C73A3A)}
+html:not(#g) body .tg-over .tg-word.tg-hit{border:2px solid var(--blue,#3A5BD9);box-shadow:0 0 18px var(--blue,#3A5BD9);color:var(--muted,#5B6783);scale:1.1;z-index:2}
+html:not(#g) body .tg-over .tg-word.tg-ok{background:var(--good,#2E9E6B);border-color:var(--good,#2E9E6B);color:#fff;animation:tgpop .6s ease-out forwards}
+html:not(#g) body .tg-over .tg-word.tg-miss{border-color:var(--bad,#C73A3A);opacity:.35}
+html:not(#g) body .tg-over .tg-in.tg-bad{border-color:var(--bad,#C73A3A)}
+@keyframes tgpop{40%{scale:1.3;opacity:1}100%{translate:0 -60px;opacity:0}}
+.tg-arena{--heat:0;border-bottom-color:color-mix(in srgb,var(--bad,#C73A3A) calc(30% + var(--heat)*70%),transparent)}
+.tg-arena::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,var(--bad,#C73A3A));opacity:calc(var(--heat)*.35);pointer-events:none}
+.tg-arena.tg-flash{border-bottom-color:var(--bad,#C73A3A)}
+.tg-arena.tg-flash::after{opacity:.7}
+.tg-lives.tg-lost{animation:tgshake .35s}
+.tg-chip[data-m="2"],.tg-chip[data-m="3"]{color:var(--blue,#3A5BD9)}
+.tg-chip[data-m="4"],.tg-chip[data-m="5"]{color:var(--good,#2E9E6B);scale:1.15}
+.tg-msg{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tg-meter{position:relative;width:min(100%,420px);height:6px;flex:none;border-radius:6px;background:rgba(127,127,127,.3)}
+.tg-meter i{display:block;width:0;height:100%;border-radius:6px;background:var(--blue,#3A5BD9);transition:width .2s}
+.tg-meter i.ok{background:var(--good,#2E9E6B)}
+.tg-meter::after{content:"";position:absolute;left:70%;top:-4px;width:2px;height:14px;background:currentColor}
+.tg-lab{text-transform:none;letter-spacing:normal}
+html:not(#g) body .tg-over{--ink:#ffffff;--muted:#a8a8a8;--blue:#8ab4ff;color:#ffffff;background:#000 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22300%22%20height%3D%22300%22%20fill%3D%22none%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20opacity%3D%22.2%22%3E%3Cg%20transform%3D%22translate%2830%2030%29%20rotate%28-10%29%22%20stroke%3D%22%237dd3fc%22%3E%3Cpath%20d%3D%22M22%208Q12%200%200%204v30q12-4%2022%204q10-8%2022-4V4Q32%200%2022%208v30%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28180%2035%29%20rotate%2835%29%22%20stroke%3D%22%23fde047%22%3E%3Cpath%20d%3D%22M0%200h12v32l-6%2010l-6-10zM0%208h12%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28105%20120%29%20rotate%288%29%22%20stroke%3D%22%23f9a8d4%22%3E%3Cpath%20d%3D%22M20%200l6%2013l14%202l-10%2010l3%2014l-13-7l-13%207l3-14L0%2015l14-2z%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28235%20160%29%20rotate%28-12%29%22%20stroke%3D%22%2386efac%22%3E%3Cpath%20d%3D%22M9%2028a16%2016%200%201%201%2018%200v6H9zM11%2041h14%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%2835%20215%29%20rotate%2810%29%22%20stroke%3D%22%23c4b5fd%22%3E%3Cpath%20d%3D%22M0%2012L26%200l26%2012l-26%2012zM10%2018v12q16%2012%2032%200V18M52%2012v18%22/%3E%3C/g%3E%3Cg%20transform%3D%22translate%28175%20235%29%20rotate%2812%29%22%20stroke%3D%22%23fdba74%22%3E%3Cpath%20d%3D%22M20%200L0%2026h15l-4%2020l22-30H18z%22/%3E%3C/g%3E%3C/svg%3E")}
+html:not(#g) body .tg-over .tg-word{background:var(--c,#7dd3fc);color:#15122b;border:3px solid transparent;border-radius:14px;box-shadow:0 5px 0 color-mix(in srgb,var(--c,#7dd3fc) 55%,#000);font-weight:800;padding:8px 18px}
+html:not(#g) body .tg-over .tg-word.tg-near{border-color:#ff4d5e}
+html:not(#g) body .tg-over .tg-word.tg-hit{border:3px solid #fff;color:#15122b;box-shadow:0 0 26px var(--c,#7dd3fc);scale:1.12;z-index:2}
+.tg-over .tg-word b{background:#15122b;color:#fff;border-radius:5px}
+html:not(#g) body .tg-over .tg-word.tg-ok{background:#34d399;border-color:#fff}
+html:not(#g) body .tg-over .tg-def .tg-q{background:var(--c,#7dd3fc);color:#15122b;padding:18px 44px;border-radius:22px;box-shadow:0 8px 0 color-mix(in srgb,var(--c,#7dd3fc) 55%,#000)}
+.tg-over .tg-lab{font-size:1rem}
+.tg-over .tg-pat{min-height:1.6em;margin-top:8px}
+.tg-over .tg-meter{height:12px}
+.tg-over .tg-meter i{background:linear-gradient(90deg,#8ab4ff,#9ca3af)}
+.tg-over .tg-meter i.ok{background:#34d399}
+html:not(#g) body .tg-over .tg-in{background:#fff;color:#15122b;border:3px solid #9ca3af;border-radius:16px;text-align:center;padding:16px}
+html:not(#g) body .tg-over .tg-in.tg-bad{border-color:#ff4d5e}
+html:not(#g) body .tg-over .tg-chip{background:#ffffff14;border-color:#ffffff26}
+.tg-over .tg-foot{padding-bottom:10px}
+html:not(#g) body .tg-over .tg-word,html:not(#g) body .tg-over .tg-word.tg-hit,html:not(#g) body .tg-over .tg-def .tg-q{color:color-mix(in srgb,var(--c,#7dd3fc) 35%,#000);border-radius:999px}
+html:not(#g) body .tg-over .tg-def .tg-q{border-radius:48px}
+.tg-over .tg-word b{background:#fff;color:color-mix(in srgb,var(--c,#7dd3fc) 45%,#000);border-radius:999px;padding:0 3px}
+html:not(#g) body .tg-over .tg-in{background:#0b0b0f;color:var(--ac,#9ca3af);border-color:var(--ac,#9ca3af);border-radius:999px;caret-color:var(--ac,#9ca3af)}
+html:not(#g) body .tg-over .tg-in:focus{outline:0;box-shadow:0 0 18px color-mix(in srgb,var(--ac,#9ca3af) 60%,transparent)}
+.tg-over .tg-key{border-radius:999px!important}
+.tg-over .tg-stat,.tg-over .tg-miss-item{border-radius:24px!important}
+html:not(#g) body .tg-over .tg-word,html:not(#g) body .tg-over .tg-word.tg-hit,html:not(#g) body .tg-over .tg-def .tg-q{background:#0b0b0f;color:var(--c,#7dd3fc);border-color:var(--c,#7dd3fc)}
+html:not(#g) body .tg-over .tg-word,html:not(#g) body .tg-over .tg-def .tg-q{border:3px solid var(--c,#7dd3fc);box-shadow:none}
+html:not(#g) body .tg-over .tg-word.tg-near{border-color:#ff4d5e}
+html:not(#g) body .tg-over .tg-word.tg-hit{box-shadow:0 0 18px var(--c,#7dd3fc)}
+.tg-over .tg-word b{background:none;color:#fff;padding:0}
+html:not(#g) body .tg-over .tg-word.tg-ok{background:#0b0b0f;color:#34d399;border-color:#34d399}
+.tg-over .tg-full{position:relative}
+.tg-msg.tg-dup{visibility:hidden}
+.tg-info{position:absolute;top:62px;left:50%;translate:-50% 0;z-index:5;width:min(92%,520px);padding:12px 20px 14px;border-radius:28px;border:2px solid var(--c,#7dd3fc);background:#14141a;text-align:center;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-24px);transition:.25s}
+.tg-info.show{visibility:visible;opacity:1;transform:none}
+.tg-info b{color:var(--c,#7dd3fc);font-size:1.05rem}
+.tg-info small{color:#a8a8a8;margin-right:8px}
+.tg-info p{margin:6px 0 0;line-height:1.45;color:#ffffff}
+@media(prefers-reduced-motion:reduce){.tg-info{transition:none}}
+@media(hover:hover) and (min-width:701px){
+.tg-over .tg-kbbtn span{display:none}
+.tg-over .tg-x,.tg-over .tg-kbbtn{height:38px}
+.tg-over .tg-x{top:12px}
+}
+@media(prefers-reduced-motion:reduce){.tg-lives.tg-lost{animation:none}html:not(#g) body .tg-over .tg-word.tg-ok{animation:none}}
+
 `;
   const MODES = { falling: "Typing", define: "Definitions" };
   /* shown as 0.5x ... 2x. The faster the speed, the more points (not shown on screen) */
@@ -4394,9 +4457,11 @@ function TypeGameKit(){
   const KBICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/></svg>';
   const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const PAL = ["#7dd3fc", "#fde047", "#86efac", "#f9a8d4", "#9ca3af", "#fdba74"];
   const clean = s => String(s).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
   const loose = s => clean(s).replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-  const same = (a, b) => clean(a) === clean(b) || (loose(b) !== "" && loose(a) === loose(b));
+  const exact = v => String(v).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
+  const same = (a, b) => exact(a) === exact(b);
   function lev(a, b){
     const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
     let prev = Array.from({ length: n + 1 }, (_, j) => j);
@@ -4407,11 +4472,11 @@ function TypeGameKit(){
     }
     return prev[n];
   }
-  const near = (a, b) => { if (same(a, b)) return true; const x = loose(a), y = loose(b); return y.length >= 5 && lev(x, y) <= (y.length >= 12 ? 2 : 1); };
+  const near = (a, b) => same(a, b);   /* strict: every letter must be right */
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = r[i]; r[i] = r[j]; r[j] = t; } return r; };
   const short = t => t.length > 0 && t.length <= 40 && t.split(/\s+/).length <= 5;
   /* does typed word u match target word w (a small typo is fine in longer words)? */
-  const wordHit = (u, w) => u === w || (w.length >= 5 && lev(u, w) <= 1);
+  const wordHit = (u, w) => u === w;
   /* how many words of a written meaning are right (any order). flags line up with the words of the target */
   function overlap(typed, target){
     const U = typed.split(/\s+/).map(loose).filter(Boolean), toks = target.split(/\s+/).filter(Boolean);
@@ -4443,7 +4508,7 @@ function TypeGameKit(){
       if (!/[\p{L}\p{N}]/u.test(ch)) return esc(ch);
       const t = (tw[wi] || "")[ci], isFirst = first; first = false;
       if (t === undefined) return hint && isFirst ? '<span class="tg-hn">' + esc(ch) + "</span>" : "_";
-      return '<span class="tg-' + (t.toLowerCase() === ch.toLowerCase() ? "g" : "r") + '">' + esc(t) + "</span>";
+      return '<span class="tg-' + (t === ch ? "g" : "r") + '">' + esc(t) + "</span>";
     }).join(" ")).join("    ");
   }
   function css(){
@@ -4483,11 +4548,11 @@ function TypeGameKit(){
     const S = { lives: 3, score: 0, streak: 0, best: 0, right: 0, answered: 0, typed: 0, good: 0, time: 0, missed: [] };
     let over = false, raf = 0, last = 0, prevLen = 0, tok = 0, kbOn = !!ctx.kb;
     const SP = SPEEDS[(ctx.speed || 3) - 1];
-    const total = mode === "falling" ? Math.min(Math.max(list.length, 10), 20) : Math.min(list.length, 15);
+    let total = mode === "falling" ? Math.min(Math.max(list.length, 10), 20) : Math.min(list.length, 15);
     const box = el("div", "tg tg-full"), hud = el("div", "tg-hud"), stage = el("div", "tg-stage"), foot = el("div", "tg-foot"), msg = el("div", "tg-msg"), input = el("input", "tg-in"), kbd = el("div", "tg-kbd");
     const lives = el("span", "tg-lives"), score = el("span", "tg-chip"), combo = el("span", "tg-chip"), prog = el("span", "tg-chip"), kbBtn = el("button", "tg-btn tg-small tg-kbbtn", KBICON + "<span>Keyboard</span>");
-    kbBtn.type = "button";
-    [lives, score, combo, prog, kbBtn].forEach(x => hud.appendChild(x));
+    kbBtn.type = "button"; kbBtn.setAttribute("aria-label", "Keyboard"); if (mode !== "falling") box.classList.add("tg-d");
+    [lives, score, combo, kbBtn].forEach(x => hud.appendChild(x));
     input.type = "text"; input.placeholder = "Type here..."; input.autocomplete = "off"; input.spellcheck = false;
     input.setAttribute("autocapitalize", "off"); input.setAttribute("autocorrect", "off"); input.setAttribute("aria-label", "Type the word");
 
@@ -4503,8 +4568,11 @@ function TypeGameKit(){
       kbd.appendChild(row);
     });
     const lastRow = el("div", "tg-kr");
-    [",", ".", "-", "'", "/"].forEach(ch => lastRow.appendChild(keyBtn(ch, ch)));
+    [",", ".", ":", "-", "'", "/"].forEach(ch => lastRow.appendChild(keyBtn(ch, ch)));
     lastRow.appendChild(keyBtn(" ", "space", "sp")); lastRow.appendChild(keyBtn("enter", "&crarr;", "w2")); kbd.appendChild(lastRow);
+    let caps = false; const shift = el("button", "tg-key w2", "&#8679;"); shift.type = "button"; lastRow.prepend(shift);
+    const setCaps = v => { caps = v; kbd.querySelectorAll("[data-k]").forEach(b => { const k = b.getAttribute("data-k"); if (/^[a-z]$/.test(k)) b.textContent = caps ? k.toUpperCase() : k; }); shift.style.outline = caps ? "2px solid #60a5fa" : ""; };
+    shift.addEventListener("pointerdown", e => { e.preventDefault(); setCaps(!caps); });
     const applyKb = () => { kbd.hidden = !kbOn; kbBtn.classList.toggle("on", kbOn); input.setAttribute("inputmode", kbOn ? "none" : "text"); };
     kbBtn.onclick = () => { kbOn = !kbOn; applyKb(); if (ctx.setKb) ctx.setKb(kbOn); input.blur(); input.focus(); };
     applyKb();
@@ -4514,17 +4582,28 @@ function TypeGameKit(){
     const mult = () => Math.min(5, 1 + Math.floor(S.streak / 3));
     const paint = () => {
       lives.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < S.lives ? "" : "off") + '">&hearts;</span>').join("");
-      score.textContent = "Score " + S.score; combo.textContent = "Combo x" + mult(); prog.textContent = (S.right + S.missed.length) + " / " + total;
+      score.textContent = "Score " + S.score; combo.textContent = "Combo x" + mult(); combo.dataset.m = mult(); prog.textContent = (S.right + S.missed.length) + " / " + total;
     };
     const say = (t, cls) => { msg.textContent = t || ""; msg.className = "tg-msg" + (cls ? " " + cls : ""); };
     const shake = () => { input.classList.remove("tg-bad"); void input.offsetWidth; input.classList.add("tg-bad"); setTimeout(() => input.classList.remove("tg-bad"), 350); };
-    const clear = () => { input.value = ""; prevLen = 0; };
+    const glow = () => {
+      if (mode !== "falling") return;
+      const v = input.value.replace(/^\s+/, ""); let right = 0, len = 1;
+      falling.forEach(f => { const t = f.it.a; let n = 0; while (n < v.length && n < t.length && v[n] === t[n]) n++; if (n > right) { right = n; len = t.length; } });
+      const wrong = v.length - right, power = wrong ? Math.min(1, 0.4 + wrong * 0.2) : right / len;
+      const c = wrong ? "255,77,94" : "52,211,153";
+      if (!v) { input.style.removeProperty("border-color"); input.style.removeProperty("box-shadow"); input.style.removeProperty("color"); return; }
+      input.style.setProperty("border-color", "rgb(" + c + ")", "important");
+      input.style.setProperty("color", "rgb(" + c + ")", "important");
+      input.style.setProperty("box-shadow", "0 0 " + Math.round(8 + power * 34) + "px rgba(" + c + "," + (0.35 + power * 0.6).toFixed(2) + ")", "important");
+    };
+    const clear = () => { input.value = ""; prevLen = 0; glow(); };
     const award = (answer, extra, goodLen) => {
       S.right++; S.answered++; S.streak++; S.best = Math.max(S.best, S.streak);
       const pts = Math.round((10 + Math.min(answer.length, 30) * 2) * mult() * (extra || 1));
       S.score += pts; S.good += goodLen != null ? goodLen : answer.length; return pts;
     };
-    const lose = it => { S.lives--; S.streak = 0; S.missed.push(it); };
+    const lose = it => { lives.classList.remove("tg-lost"); void lives.offsetWidth; lives.classList.add("tg-lost"); S.lives--; S.streak = 0; S.missed.push(it); };
 
     function finish(){
       if (over) return; over = true; cancelAnimationFrame(raf);
@@ -4546,135 +4625,156 @@ function TypeGameKit(){
 
     /* ---------- Typing: words fall across the whole window ---------- */
     let falling = [], queue = [], spawnIn = 0.4, cleared = 0, arena = null;
+    const info = el("aside", "tg-info"); info.setAttribute("role", "status"); let hideInfo = 0;
+    let paused = false, pausedAt = 0, again = null;
+    const known = new Set(), key = a => String(a);
+    const soon = a => { const k = key(a); if (!known.has(k)) { known.add(k); return; } const at = pausedAt, btn = info.querySelector("button"); if (btn) btn.textContent = "Continuing... (Enter)"; setTimeout(() => { if (!over && paused && pausedAt === at) resume(); }, 2000); };
+    const resume = () => { if (!paused || Date.now() - pausedAt < 500) return; paused = false; info.classList.remove("show"); clear(); if (mode !== "falling") { advance(); input.focus(); return; } if (S.lives <= 0 || (!queue.length && !falling.length)) return finish(); input.focus(); };
+    info.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest("[data-own]")) ownRight(); else resume(); });
+    const tell = (f, note) => { paused = true; pausedAt = Date.now(); info.style.setProperty("--c", note === "Missed" ? "#ff5c6c" : "#34d399"); info.innerHTML = "<small>" + note + "</small><b>" + esc(f.it.a) + "</b><p>" + esc(f.it.p) + "</p><button type=\"button\">Continue (Enter)</button>"; info.classList.add("show"); };
     const hilite = v => {
-      const iv = v.toLowerCase().replace(/^\s+/, "");
+      const iv = v.replace(/^\s+/, "");
       falling.forEach(f => {
-        const t = f.it.a, ok = iv !== "" && t.toLowerCase().indexOf(iv) === 0;
+        const t = f.it.a, ok = iv !== "" && t.indexOf(iv) === 0;
         f.node.className = "tg-word" + (ok ? " tg-hit" : "");
         f.node.innerHTML = ok ? "<b>" + esc(t.slice(0, iv.length)) + "</b>" + esc(t.slice(iv.length)) : esc(t);
       });
     };
+    const tint = () => { const iv = input.value.trim(), m = iv && falling.find(f => f.it.a.indexOf(iv) === 0); box.style.setProperty("--ac", m ? "#60a5fa" : "#6b7280"); };
     function spawn(){
-      const it = queue[0], w = el("span", "tg-word"); w.textContent = it.a; arena.appendChild(w);
+      const it = queue[0], w = el("span", "tg-word"); w.textContent = it.a; w.style.setProperty("--c", "#e5e7eb"); arena.appendChild(w);
       const aw = arena.clientWidth, ww = w.offsetWidth;
       const busy = falling.filter(f => f.y < 0.3).map(f => f.lane);
       const free = [0, 1, 2, 3, 4].filter(l => busy.indexOf(l) < 0);
       if (!free.length) { w.remove(); return false; }
       const lane = free[Math.floor(Math.random() * free.length)];
-      w.style.left = Math.max(4, Math.min(lane * (aw / 5), aw - ww - 6)) + "px";
+      w.style.left = Math.max(30, Math.min(lane * (aw / 5), aw - ww - 34)) + "px";
       queue.shift();
       falling.push({ it: it, node: w, y: 0, lane: lane, dur: Math.max(4.5, 10 - cleared * 0.18) / SP.k, h: w.offsetHeight });
       return true;
     }
     function drop(f){
       falling = falling.filter(x => x !== f); lose(f.it);
-      f.node.className = "tg-word tg-hit"; f.node.style.opacity = ".3"; setTimeout(() => f.node.remove(), 300);
+      f.node.className = "tg-word tg-miss"; arena.classList.add("tg-flash"); setTimeout(() => arena.classList.remove("tg-flash"), 350); setTimeout(() => f.node.remove(), 300);
       /* the word crossed the line: if what you typed does not lead to any word that is still falling, clear it */
-      const iv = input.value.toLowerCase().replace(/^\s+/, "");
-      if (iv !== "" && !falling.some(o => o.it.a.toLowerCase().indexOf(iv) === 0)) clear();
-      say("Missed: " + f.it.a, "bad"); paint();
-      if (S.lives <= 0) return finish();
-      onType(); input.focus();
+      const iv = input.value.replace(/^\s+/, "");
+      if (iv !== "" && !falling.some(o => o.it.a.indexOf(iv) === 0)) clear();
+      known.delete(key(f.it.a)); queue.splice(Math.min(2, queue.length), 0, f.it); total++; tell(f, "Missed"); say("Missed " + f.it.a + ": " + f.it.p, "bad tg-dup"); paint();
+      input.focus();
     }
     function tick(dt){
       spawnIn -= dt;
       if (queue.length && spawnIn <= 0 && falling.length < 4) spawnIn = spawn() ? Math.max(1.3, 3 - cleared * 0.08) / SP.k : 0.3;
       const H = arena.clientHeight;
       falling.slice().forEach(f => {
-        if (over) return;
+        if (over || paused) return;
         f.y += dt / f.dur;
         f.node.style.transform = "translateY(" + (Math.min(f.y, 1) * Math.max(0, H - f.h - 4)) + "px)";
+        f.node.classList.toggle("tg-near", f.y >= 0.7);
         if (f.y >= 1) drop(f);
       });
-      if (!over && !queue.length && !falling.length) finish();
+      arena.style.setProperty("--heat", Math.max(0, Math.min(1, (Math.max(0, ...falling.map(f => f.y)) - 0.55) / 0.4)).toFixed(2));
+      if (!over && !paused && !queue.length && !falling.length) finish();
     }
     function winWord(f, typo){
       falling = falling.filter(x => x !== f); cleared++;
       const pts = award(f.it.a, (1 + (1 - Math.min(1, f.y)) * 0.5) * SP.bonus);
-      f.node.className = "tg-word tg-ok"; f.node.textContent = "+" + pts; setTimeout(() => f.node.remove(), 450);
-      clear(); hilite(""); say(typo ? "Close! Correct spelling: " + f.it.a : "", typo ? "ok" : ""); paint();
-      if (!over && !queue.length && !falling.length) finish();
+      f.node.className = "tg-word tg-ok"; f.node.textContent = "+" + pts; setTimeout(() => f.node.remove(), 600);
+      clear(); hilite(""); tint(); tell(f, "Meaning"); soon(f.it.a); say((typo ? "Close! " : "") + f.it.a + ": " + f.it.p, "ok tg-dup"); paint();
     }
     const lowest = arr => arr.slice().sort((a, b) => b.y - a.y)[0];
 
     /* ---------- Definitions: one question at a time, your words appear on the screen as you type ---------- */
-    let qs = [], qi = 0, tries = 0, hinted = false, locked = false, cur = null, labEl, qEl, patEl, hintBtn, skipBtn, nextBtn, labBase = "";
+    const SKIP = new Set("a an the is are am was were be been of to in on at for and or with by as it its this that these those has have had which from into than then so can will".split(" "));
+    const SYN = { centre: "center", central: "center", multiple: "many", several: "many", single: "one", links: "connect", link: "connect" };
+    const keys = t => [...new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(w => w && !SKIP.has(w)).map(w => (SYN[w] || w).replace(/(ions?|ing|ed|es|s)$/, m => w.length - m.length >= 3 ? "" : m)))];
+    const meaning = (typed, target) => {
+      const T = keys(target), U = keys(typed);
+      if (!T.length) return same(typed, target) ? 1 : 0;
+      const hit = T.filter(t => U.some(u => u === t || (t.length >= 5 && lev(u, t) <= 1))).length / T.length;
+      const neg = x => /\b(not|no|never|cannot|without)\b|n't\b/i.test(x);
+      return neg(typed) === neg(target) ? hit : Math.min(hit, 0.3);
+    };
+    let qs = [], qi = 0, tries = 0, hinted = false, locked = false, cur = null, labEl, qEl, patEl, meter, meterFill, hintBtn, skipBtn, nextBtn, labBase = "";
     function showTyped(){
       if (!cur || locked) return;
       const v = input.value;
       if (cur.long) {
-        labEl.textContent = labBase + " (" + v.split(/\s+/).filter(Boolean).length + " / " + cur.a.split(/\s+/).length + " words)";
-        patEl.innerHTML = longLive(v, cur.a);
+        labEl.textContent = labBase; patEl.textContent = v;
       } else { labEl.textContent = labBase; patEl.innerHTML = live(cur.a, v, hinted); }
     }
     function ask(){
       if (qi >= qs.length) return finish();
       cur = qs[qi]; tries = 0; hinted = false; locked = false;
-      labBase = (qi + 1) + " / " + qs.length + " - " + (cur.long ? "write the meaning" : "write the term");
-      qEl.textContent = cur.p; patEl.className = "tg-pat" + (cur.long ? " long" : "");
+      labBase = cur.long ? "Write the meaning" : "Write the term"; meter.hidden = true; meterFill.style.width = "0";
+      qEl.textContent = cur.p; qEl.style.setProperty("--c", "#e5e7eb"); box.style.setProperty("--ac", "#e5e7eb"); patEl.className = "tg-pat" + (cur.long ? " long" : "");
       nextBtn.hidden = true; hintBtn.hidden = false; skipBtn.hidden = false; say(""); clear(); showTyped(); input.focus(); paint();
     }
     function advance(){ tok++; if (S.lives <= 0) return finish(); qi++; ask(); }
-    function good(typo, pct){
-      locked = true; pct = pct == null ? 1 : pct;
-      const pts = award(cur.a, (hinted ? 0.5 : 1) * pct, Math.round(cur.a.length * pct));
-      patEl.className = "tg-pat good" + (cur.long ? " long" : "");
-      patEl.innerHTML = cur.long ? colored(cur.a, input.value) : esc(cur.a);
-      hintBtn.hidden = true; skipBtn.hidden = true; clear(); paint();
-      if (cur.long) {
-        say((pct < 1 ? Math.round(pct * 100) + "% of the words. " : "Perfect! ") + "+" + pts + ". Press Enter for the next one.", "ok");
-        nextBtn.hidden = false; nextBtn.textContent = "Next";
-      } else {
-        say((typo ? "Close enough! Correct spelling shown. +" : "Correct! +") + pts, "ok");
-        const t = ++tok; setTimeout(() => { if (!over && t === tok) advance(); }, typo ? 1600 : 800);
-      }
+    function show(note, color, override){
+      paused = true; pausedAt = Date.now(); info.style.setProperty("--c", color);
+      info.innerHTML = "<small>" + note + "</small><b>" + esc(cur.long ? cur.p : cur.a) + "</b><p>" + esc(cur.long ? cur.a : cur.p) + "</p>" + (cur.long && input.value.trim() ? "<p class=\"tg-mine\">You wrote: " + esc(input.value) + "</p>" : "") + "<button type=\"button\">Continue (Enter)</button>" + (override ? " <button type=\"button\" data-own>I was right</button>" : "");
+      info.classList.add("show");
+    }
+    function good(exactly, score){
+      locked = true;
+      const pts = award(cur.a, (hinted ? 0.5 : 1) * (exactly ? 1 : 0.8), cur.a.length);
+      patEl.className = "tg-pat good" + (cur.long ? " long" : ""); patEl.textContent = cur.a;
+      hintBtn.hidden = true; skipBtn.hidden = true; say("+" + pts, "ok"); paint();
+      show(cur.long ? (exactly ? "Correct" : "Close enough, check the full meaning") : "Correct", exactly ? "#34d399" : "#fbbf24");
+      if (exactly) soon(cur.a);
+      clear();
     }
     function reveal(){
-      locked = true; if (tries > 0) S.answered++; lose(cur);   /* "I don't know" without trying is not an answer */ patEl.className = "tg-pat bad" + (cur.long ? " long" : "");
-      patEl.innerHTML = cur.long ? colored(cur.a, input.value) : esc(cur.a);
-      say("That was the answer. Press Enter to go on.", "bad");
-      hintBtn.hidden = true; skipBtn.hidden = true; nextBtn.hidden = false; nextBtn.textContent = S.lives <= 0 ? "See results" : "Next";
-      clear(); paint();
+      locked = true; if (tries > 0) S.answered++; lose(cur); known.delete(key(cur.a)); again = Math.min(qi + 3, qs.length); qs.splice(again, 0, cur); total++;
+      patEl.className = "tg-pat bad" + (cur.long ? " long" : ""); patEl.textContent = cur.a;
+      say(""); hintBtn.hidden = true; skipBtn.hidden = true; paint();
+      show("Not correct", "#ff5c6c", cur.long && !!input.value.trim());
+      clear();
+    }
+    function ownRight(){
+      S.lives++; S.missed.pop(); qs.splice(again, 1); total--; known.add(key(cur.a)); if (tries > 0) S.answered--; award(cur.a, 0.8); paint(); pausedAt = 0; resume();
     }
 
     /* ---------- typing ---------- */
     function onType(){
+      if (paused) { clear(); return; }
       const v = input.value;
       if (mode === "falling") {
-        hilite(v); if (!v.trim()) return;
+        hilite(v); tint(); glow(); if (!v.trim()) return;
         const hits = falling.filter(f => same(v, f.it.a));
         if (hits.length) {
-          const longer = falling.some(o => hits.indexOf(o) < 0 && clean(o.it.a).indexOf(clean(v)) === 0);
+          const longer = falling.some(o => hits.indexOf(o) < 0 && exact(o.it.a).indexOf(exact(v)) === 0);
           if (!longer) winWord(lowest(hits), false);
         }
-      } else if (cur && !locked) { showTyped(); if (same(v, cur.a)) good(false, 1); }
+      } else if (cur && !locked) { showTyped(); if (!cur.long && same(v, cur.a)) good(true); }
     }
     function onEnter(){
-      if (mode === "falling") {
+      if (paused) return resume();
+            if (mode === "falling") {
         const v = input.value; if (!v.trim()) return;
         let f = lowest(falling.filter(x => same(v, x.it.a))), typo = false;
         if (!f) { f = lowest(falling.filter(x => near(v, x.it.a))); typo = !!f; }
-        if (f) winWord(f, typo); else { S.streak = 0; shake(); say("Not a falling word.", "bad"); clear(); hilite(""); paint(); }
+        if (f) winWord(f, typo); else { S.streak = 0; shake(); say("No match. Check spelling, capitals and punctuation.", "bad"); clear(); hilite(""); paint(); }
         return;
       }
       if (locked) return advance();
       const v = input.value; if (!v.trim()) return;
-      if (same(v, cur.a)) return good(false, 1);
+      if (same(v, cur.a)) return good(true);
       if (cur.long) {
-        const r = overlap(v, cur.a);
-        if (r.score >= PASS) return good(true, r.score);
+        const r = meaning(v, cur.a);
+        if (r >= 0.4) return good(r >= 0.75);
         tries++; shake();
-        if (tries >= 2) reveal(); else say(Math.round(r.score * 100) + "% of the words. Add the missing words and press Enter again.", "bad");
+        if (tries >= 2) reveal(); else say("Not correct yet. Try once more.", "bad");
         return;
       }
-      if (near(v, cur.a)) return good(true, 1);
       tries++; S.streak = 0; shake(); clear(); showTyped();
-      if (tries >= 2) reveal(); else { say("Not quite. One more try.", "bad"); paint(); }
+      if (tries >= 2) reveal(); else { say("Not quite. Check spelling, capitals and punctuation.", "bad"); paint(); }
     }
     function press(k){
       if (over) return;
       if (k === "enter") return onEnter();
-      if (k === "bs") input.value = input.value.slice(0, -1); else input.value += k;
+      if (k === "bs") input.value = input.value.slice(0, -1); else { input.value += caps ? k.toUpperCase() : k; if (caps) setCaps(false); }
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }
     input.addEventListener("input", () => { const n = input.value.length; if (n > prevLen) S.typed += n - prevLen; prevLen = n; onType(); });
@@ -4682,6 +4782,7 @@ function TypeGameKit(){
     stage.addEventListener("click", () => input.focus());
 
     /* ---------- set up the chosen mode ---------- */
+    box.appendChild(info);
     if (mode === "falling") {
       let order = [];
       while (queue.length < total) { if (!order.length) order = shuffle(list); queue.push(order.pop()); }
@@ -4692,7 +4793,8 @@ function TypeGameKit(){
       labEl = el("div", "tg-lab"); qEl = el("div", "tg-q"); patEl = el("div", "tg-pat");
       hintBtn = el("button", "tg-btn tg-small", "Hint"); skipBtn = el("button", "tg-btn tg-small", "I don't know"); nextBtn = el("button", "tg-btn alt tg-small", "Next");
       [hintBtn, skipBtn, nextBtn].forEach(b => { b.type = "button"; row.appendChild(b); });
-      [labEl, qEl, patEl, row].forEach(x => def.appendChild(x)); stage.appendChild(def);
+      meter = el("div", "tg-meter"); meterFill = el("i"); meter.appendChild(meterFill);
+      [labEl, qEl, patEl, meter, row].forEach(x => def.appendChild(x)); stage.appendChild(def);
       hintBtn.onclick = () => {
         if (!locked && !hinted) { hinted = true; if (cur.long) say("Starts with: " + cur.a.split(/\s+/).slice(0, 3).join(" ") + " ...", ""); else showTyped(); }
         input.focus();
@@ -4707,6 +4809,7 @@ function TypeGameKit(){
       if (!last) last = ts;
       const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
       if (!root.getClientRects().length) return;
+      if (paused) return;
       S.time += dt;
       if (mode === "falling") tick(dt);
     };
@@ -12111,7 +12214,17 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     (store.custom || []).forEach(c => { let n = 0; (c.flashcards || []).forEach(k => { const x = info(c.id, k); if (!x) { fresh++; n += .001; } else if (x.due <= todayStr()) { review++; n++; } }); if (n > most) { most = n; best = c.id; } });
     return { review, fresh, best };
   }
-  const nextEvent = type => (store.events || []).filter(e => e.type === type && !e.done && e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  /* Next test = exams. Next deadline = assignments, events and others.
+     Order: date, then Assignment > Event > Other, then time, then the one added first. Finished times are skipped. */
+  const typeOf = e => e.type || "event";
+  const RANK = { midterm: 0, assignment: 0, event: 1, other: 2 };
+  const at_ = e => target_(typeOf(e) === "midterm" ? e : Object.assign({}, e, { type: "assignment" }));
+  const passed = e => { const t = e.end || e.start; if (!t) return e.date < todayStr(); const x = parseYmd(e.date), [h, m] = t.split(":").map(Number); x.setHours(h, m, 0, 0); return x.getTime() <= Date.now(); };
+  const nextEvents = types => (store.events || []).filter(e => types.includes(typeOf(e)) && !e.done && !passed(e))
+    .sort((a, b) => a.date.localeCompare(b.date) || RANK[typeOf(a)] - RANK[typeOf(b)] || at_(a) - at_(b));
+  const NEXT = { midterm: ["Next test", ["midterm"]], assignment: ["Next deadline", ["assignment", "event", "other"]] };
+  /* the plans on the earliest coming date */
+  const sameDay = type => { const l = nextEvents(NEXT[type][1]); return l.filter(e => e.date === l[0].date); };
   const tile = (act, label, big, tip, extra) => `<button type="button" class="tdy-t${extra || ""}" data-tdy="${act}" title="${tip}"><span class="tdy-l">${label}</span>${big}</button>`;
   const num = t => `<b>${t}</b>`;
   /* flip clock, like the small Pomodoro one. Exams with no time count to the start of the day, deadlines to the end of it */
@@ -12142,10 +12255,11 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     if (s) out.push(tile("streak", "Streak", num(s.run + " day" + (s.run === 1 ? "" : "s")), esc(s.text.replace(/^(✅|🔥)\s*/u, ""))));
     const n = cardCounts();
     out.push(tile("cards", "Cards", num(n.review + " to review"), "Cards due today"));
-    [["midterm", "Next test", "Add your test date"], ["assignment", "Next deadline", "Add a deadline"]].forEach(([type, label, none]) => {
-      const e = nextEvent(type);
-      if (!e) return ev[type] = tile("cal", label, num("None"), none);
-      ev[type] = tile("ev:" + e.date, label, clock(target_(e)), esc(e.title) + " · " + fmtDay(e.date) + (e.start ? ", " + t12(e.start) : ""), daysTo(e.date) <= 3 ? " soon" : "");
+    [["midterm", "Next test", "Add your test date", ["midterm"]], ["assignment", "Next deadline", "Add a deadline", ["assignment", "event", "other"]]].forEach(([type, label, none, types]) => {
+      const list = nextEvents(types);
+      if (!list.length) return ev[type] = tile("cal", label, num("None"), none);
+      const e = list[0], many = list.filter(x => x.date === e.date).length > 1;
+      ev[type] = tile(many ? "next:" + type : "ev:" + e.date, label, clock(at_(e)), esc(e.title) + " · " + fmtDay(e.date) + (e.start ? ", " + t12(e.start) : ""), daysTo(e.date) <= 3 ? " soon" : "");
     });
     return [ev.midterm, ...out, ev.assignment].join("");
   }
@@ -12193,19 +12307,37 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     const v = target("home"); if (!v) return;
     rv = { queue: null }; v.innerHTML = '<div id="pjReview"></div>'; drawReview(); window.scrollTo(0, 0);
   }
+  function openNext(type){
+    cameFrom = "home";
+    const v = target("home"); if (!v) return;
+    rv = { next: type, queue: null }; v.innerHTML = '<div id="pjReview"></div>'; drawReview(); window.scrollTo(0, 0);
+  }
   function closeReview(){ rv = null; go(cameFrom); }
   function drawReview(){
     const pg = d.getElementById("pjReview"); if (!pg || !rv) return;
     const was = pg.querySelector(".hm-rt i"), time = was && was.textContent;
-    const head = '<div class="hm-nb">' + HM_BACK.replace('onclick="hBackNote()"', 'data-rv="back"') + '<h1 class="pg-title">Review cards</h1></div>';
+    const head = '<div class="hm-nb">' + HM_BACK.replace('onclick="hBackNote()"', 'data-rv="back"') + '<h1 class="pg-title">' + (rv.next ? NEXT[rv.next][0] : "Review cards") + '</h1></div>';
+    if (rv.next) {
+      const list = nextEvents(NEXT[rv.next][1]).length ? sameDay(rv.next) : [];
+      pg.innerHTML = head + '<div class="rv-in">' + list.map(e => `<button type="button" class="rv-sub" data-rv="ev" data-n="${e.date}"><span><b>${esc(e.title)}</b><small>${fmtDay(e.date)} · ${evTime(e)}</small></span><em>›</em></button>`).join("") + "</div>";
+      return;
+    }
     const none = '<div class="card empty"><h2>No cards to review today</h2></div>';
     if (!rv.queue) {
-      const all = subjects().filter(g => g.due.length);
+      const all = subjects().filter(g => g.due.length), one = all.find(g => g.name === rv.subj);
+      if (one) {   /* inside a subject: all of it, or one chapter */
+        const by = new Map();
+        one.due.forEach(x => by.set(x.cid, (by.get(x.cid) || 0) + 1));
+        const row = (cid, name, n) => `<button type="button" class="rv-sub" data-rv="ch" data-n="${esc(cid)}"><span><b>${esc(name)}</b><small>${n} to review</small></span><em>›</em></button>`;
+        pg.innerHTML = head.replace("Review cards", () => esc(one.name)) + '<div class="rv-in">' + row("", "All chapters", one.due.length) + [...by].map(([cid, n]) => row(cid, (store.custom.find(c => c.id === cid) || {}).title || "Chapter", n)).join("") + "</div>";
+        return;
+      }
+      rv.subj = "";
       pg.innerHTML = head + '<div class="rv-in">' + (all.length ? all.map(g => `<button type="button" class="rv-sub" data-rv="sub" data-n="${esc(g.name)}"><span><b>${esc(g.name)}</b><small>${g.due.length} to review</small></span><em>›</em></button>`).join("") : none) + "</div>";
       return;
     }
     const it = rv.queue[rv.i], bar = head.replace("</div>", TIMER + "</div>");
-    if (!it) { pg.innerHTML = head + '<div class="rv-in">' + (subjects().some(g => g.due.length) ? `<div class="card empty"><h2>Done 🎉</h2><p>${rv.done} card${rv.done === 1 ? "" : "s"} reviewed. Go back for the other subjects.</p></div>` : none) + "</div>"; return; }
+    if (!it) { pg.innerHTML = head + '<div class="rv-in">' + (subjects().some(g => g.due.length) ? `<div class="card empty"><h2>Done 🎉</h2><p>${rv.done} card${rv.done === 1 ? "" : "s"} reviewed. Go back to pick another.</p></div>` : none) + "</div>"; return; }
     const c = store.custom.find(x => x.id === it.cid);
     pg.innerHTML = bar + `<p class="count">Card ${rv.i + 1} of ${rv.queue.length} · ${esc(subjectOf(c))}</p>
       <div class="cardwrap"><button type="button" class="flash ${rv.flip ? "flipped" : ""}" data-rv="flip" aria-label="Flip card"><span class="face front"><small></small>${clean(it.k.front)}</span><span class="face back"><small></small>${clean(it.k.back)}</span></button>${ratesHtml(r => `data-rv="rate" data-r="${r}"`, rv.flip)}</div>
@@ -12215,8 +12347,10 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
   }
   function reviewClick(t){
     const a = t.dataset.rv;
-    if (a === "back") { if (!rv.queue) return closeReview(); rv.queue = null; }
-    else if (a === "sub") { rv.queue = subjects().filter(g => g.name === t.dataset.n).flatMap(g => g.due); rv.i = 0; rv.done = 0; rv.flip = false; }
+    if (a === "back") { if (rv.queue) rv.queue = null; else if (rv.subj) rv.subj = ""; else return closeReview(); }
+    else if (a === "ev") { const day = t.dataset.n; go("calendar"); calPick(day); return; }
+    else if (a === "sub") rv.subj = t.dataset.n;
+    else if (a === "ch") { rv.queue = subjects().filter(g => g.name === rv.subj).flatMap(g => g.due).filter(x => !t.dataset.n || x.cid === t.dataset.n); rv.i = 0; rv.done = 0; rv.flip = false; }
     else if (a === "flip") { rv.flip = !rv.flip; t.classList.toggle("flipped", rv.flip); const b = d.querySelector("#pjReview .srs-rate"); if (b) b.style.visibility = rv.flip ? "" : "hidden"; return; }
     else if (a === "rate") { if (!rv.flip) return; const it = rv.queue[rv.i], key = cardKey(it.cid, it.k), gap = nextGap(((store.srs || {})[key] || {}).gap || 0, t.dataset.r); (store.srs = store.srs || {})[key] = { due: inDays(gap), gap }; persist(); rv.queue.splice(rv.i, 1); if (rv.i >= rv.queue.length) rv.i = 0; rv.done++; rv.flip = false; }
     else if ((a === "prev" || a === "next" || a === "shuffle") && rv.queue.length < 2) return;   /* one card: nothing to change */
@@ -12243,6 +12377,7 @@ html:not(#g):not(#h):not(#i) body #pjStreakPage :is(.pjbig,.pjbig span,.pjbig .p
     const a = t.dataset.tdy;
     if (a === "streak") window.pjStreakInfo().open();
     else if (a === "cards") openReview();
+    else if (a.startsWith("next:")) openNext(a.slice(5));
     else { go("calendar"); if (a.startsWith("ev:")) calPick(a.slice(3)); }
   });
 
@@ -12296,6 +12431,25 @@ html[data-pg="explain"],html:has(#docReader){--lbh:0px!important}
 html:not(#g):not(#h):not(#i):not(#j) body #docReader{padding-top:0!important;padding-bottom:0!important;--pdt:10px!important}
 html:not(#g):not(#h):not(#i):not(#j) body #docReader .pd-top{top:6px!important}
 html[data-pg="explain"]:not(#g):not(#h):not(#i):not(#j) body #main .hm-nb{top:6px!important}
+</style>
+<style>
+html:not(#g):not(#h) body .tg-over{background-image:none;background-color:#000}
+html:not(#g):not(#h) body .tg-over .tg-word.tg-hit{border-color:#60a5fa;color:#60a5fa;box-shadow:0 0 18px #60a5fa}
+.tg-info.show{pointer-events:auto;cursor:pointer}
+.tg-info b{display:block;font-size:1.6rem}
+.tg-info button{margin-top:12px;padding:8px 18px;border-radius:999px;border:1px solid #666;background:#222;color:#fff;font:inherit;cursor:pointer}
+</style>
+<style>
+.tg-info.show{position:fixed;top:50%;left:50%;translate:-50% -50%;z-index:30;width:min(92%,620px);max-height:86vh;overflow:auto;padding:26px 28px;box-shadow:0 0 0 100vmax #000}
+.tg-info p{font-size:1.15rem}
+.tg-info p.tg-mine{font-size:.95rem;color:#a8a8a8}
+</style>
+<style>
+html:not(#g):not(#h) body .tg-over .tg-word.tg-hit{border-color:#34d399;color:#34d399;box-shadow:0 0 18px #34d399}
+</style>
+<style>
+html:not(#g):not(#h) body .tg-over .tg-word.tg-hit{color:#fff}
+html:not(#g):not(#h) body .tg-over .tg-word.tg-hit b{color:#34d399}
 </style>
 </body>
 </html>
