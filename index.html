@@ -7010,7 +7010,7 @@ if (!RO && !PHONE && window.indexedDB) (function(){
   if (!lb || !nav) return;
   const on = !window.matchMedia || matchMedia("(hover:hover) and (pointer:fine)").matches;
   let hTop = false, hBot = false, timer = 0, my = -1, openT = 0;   /* my = last mouse height */
-  const TOPZ = 40, BOTZ = 96;   /* how close to the top / bottom edge the mouse must be (pixels) */
+  const TOPZ = 120, BOTZ = 96;   /* how close to the top / bottom edge the mouse must be (pixels) */
   if (!on) root.classList.add("ah-off");
   const sync = () => { root.style.setProperty("--lbh", (on ? 0 : lb.offsetHeight) + "px"); const reading = root.dataset.pg === "explain" || !!document.getElementById("docReader"); lb.classList.toggle("ah-hide", reading || hTop); nav.classList.toggle("ah-hide", reading || hBot); };
   /* Notes and viewer: the mouse cannot open either bar, so nothing moves */
@@ -7028,7 +7028,7 @@ if (!RO && !PHONE && window.indexedDB) (function(){
   window.addEventListener("mousemove", e => {
     if (!on) return;
     const y = e.clientY, H = window.innerHeight; my = y;
-    if (y <= TOPZ && hTop) { if (!openT) openT = setTimeout(() => { openT = 0; if (my <= TOPZ && hTop) { hTop = false; sync(); } }, 80); }   /* only the very top edge, and only if the mouse rests there */
+    if (y <= TOPZ && hTop) { if (!openT) openT = setTimeout(() => { openT = 0; if (my <= TOPZ && hTop) { hTop = false; sync(); } }, 0); }   /* opens well before the top edge, ahead of the browser's full screen X */
     else if (y > TOPZ && openT) { clearTimeout(openT); openT = 0; }
     if (y >= H - BOTZ && hBot) { hBot = false; sync(); }
     if (!hTop || !hBot) later(700);
@@ -11267,13 +11267,33 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
 #pj2n{position:fixed;z-index:100002;box-sizing:border-box;width:128px;height:54px;display:flex;gap:4px;padding:7px 8px 5px;border-radius:14px;background:rgba(20,20,20,.75);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 20px rgba(0,0,0,.4);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .25s,transform .25s,visibility .25s;pointer-events:none}
 #pj2n.in{opacity:1;visibility:visible;transform:none}
 #pj2n b{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:5px;background:#161616;font:700 15px/1 "Oswald","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif;text-transform:uppercase}
-#pj2n .red{color:#ff5252}#pj2n .green{color:#3ddc84}`;
+#pj2n .red{color:#ff5252}#pj2n .green{color:#3ddc84}
+#pj2.clock{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#pj2 .m{font-size:1.3rem;font-weight:700;letter-spacing:.06em}
+#pj2.quiet{z-index:100003}
+#pj2.quiet .m,#pj2.quiet .row,#pj2.quiet button.ic.x,#pj2.quiet .u small{visibility:hidden}
+#pj2.quiet~#pj2n{display:none}`;
   document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap">');
   document.head.insertAdjacentHTML("beforeend", "<style>" + css + "</style>");
   const box = document.createElement("div"), mini = document.createElement("button");
   box.id = "pj2"; mini.id = "pj2m"; document.body.append(box, mini);
   const N = { focus: ["Pomodoro", "focus", 25, 180], brk: ["Short break", "brk", 5, 60], long: ["Long break", "long", 15, 90] };
   let dismissed = false, last = "", lock = null;
+  /* focus screen: only the clock while running; a double tap or double click shows the mode and buttons for 4 s */
+  let peekUntil = 0, tapAt = 0, wentFull = false;
+  const fsNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const quietFs = p => { if (p && p.catch) p.catch(() => {}); };
+  function fullOn() {
+    const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!ask || fsNow()) return;   /* iPhone Safari has no full screen: the black page still covers the app */
+    wentFull = true; try { quietFs(ask.call(el)); } catch (e) {}
+  }
+  function fullOff() {
+    if (!wentFull) return; wentFull = false;
+    if (fsNow()) try { quietFs((document.exitFullscreen || document.webkitExitFullscreen).call(document)); } catch (e) {}
+  }
+  const peek = () => { peekUntil = Date.now() + 4000; fullOn(); draw(); };
+  document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && box.classList.contains("quiet")) { e.preventDefault(); peek(); } });
   const P = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", reset: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4", skip: "M6 5l9 7-9 7zM18 5v14", min: "M4 4h16v16H4zM12 12h5v5h-5z", close: "M6 6l12 12M18 6L6 18" };
   const mm = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
   const half = (c, n) => `<i class="${c}"><s>${n}</s></i>`;
@@ -11319,11 +11339,15 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
       if (key !== last) {
         last = key; box.className = r ? "clock" : "";
         box.innerHTML = r
-          ? ic("min", "min", "Small timer", "x") + `<div>${N[r.phase][0]}</div><div class="t"></div><div class="row">` + ic("pause", r.paused ? "play" : "pause", r.paused ? "Start" : "Pause") + ic("stop", "reset", "Reset") + ic("skip", "skip", "Skip") + "</div>"
+          ? ic("min", "min", "Small timer", "x") + `<div class="m">${N[r.phase][0]}${r.paused ? " \u00b7 paused" : r.phase === "focus" && r.every ? " \u00b7 session " + ((r.round - 1) % r.every + 1) + " of " + r.every : ""}</div><div class="t"></div><div class="row">` + ic("pause", r.paused ? "play" : "pause", r.paused ? "Start" : "Pause") + ic("stop", "reset", "Reset") + ic("skip", "skip", "Skip") + "</div>"
           : ic("close", "close", "Close", "x") + `<div class="row">` + Object.keys(N).map(k => btn("sel:" + k, N[k][0], k === sel ? "on" : "")).join("") + `</div><div class="t"></div><div class="row">` + ic("start", "play", "Start") + ic("reset", "reset", "Reset") + `</div><div class="opts">` + Object.keys(N).map(k => `<label>${N[k][0]}<input type="number" inputmode="numeric" data-k="${k}" min="${k === "focus" ? 1 : 0}" max="${N[k][3]}" value="${st[k] ?? N[k][2]}"></label>`).join("") + `<label>Sessions<input type="number" inputmode="numeric" data-k="rounds" min="0" max="12" value="${st.rounds ?? 4}"></label></div>`;
       }
       flip(box.querySelector(".t"), ms);
     } else last = "";
+    const quiet = !!(big && r && !r.paused && Date.now() > peekUntil);
+    if (quiet && !box.classList.contains("quiet") && box.contains(document.activeElement)) document.activeElement.blur();
+    box.classList.toggle("quiet", quiet);
+    if (!big || !r) fullOff();
     const show = r && !big;
     mini.style.display = show ? "block" : "none";
     if (show) { if (!mini.querySelector(".mc")) mini.innerHTML = '<div class="mc"></div>'; flip(mini.firstChild, ms); place(); }
@@ -11333,8 +11357,15 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
     else if (!awake && lock && lock.release) lock.release();
   }
   box.addEventListener("click", e => {
-    const b = e.target.closest("[data-a]"); if (!b) return; const [a, k] = b.dataset.a.split(":");
-    if (a === "sel") pomoSel(k); else if (a === "start") { store.pomoTarget = null; store.pomoSet = Object.assign({}, store.pomoSet, { longOff: false }); pomoStart(); } else if (a === "reset") pomoReset(); else if (a === "pause") pomoPause(); else if (a === "stop") pomoStop(); else if (a === "skip") pomoSkip();
+    const b = e.target.closest("[data-a]");
+    if (!b) {
+      if (!store.pomoRun) return;
+      const now = Date.now(); if (now - tapAt < 400) { tapAt = 0; peek(); } else tapAt = now;
+      return;
+    }
+    if (peekUntil) peekUntil = Date.now() + 4000;
+    const [a, k] = b.dataset.a.split(":");
+    if (a === "sel") pomoSel(k); else if (a === "start") { store.pomoTarget = null; store.pomoSet = Object.assign({}, store.pomoSet, { longOff: false }); pomoStart(); peekUntil = 0; fullOn(); } else if (a === "reset") pomoReset(); else if (a === "pause") { pomoPause(); if (store.pomoRun && !store.pomoRun.paused) { peekUntil = 0; fullOn(); } } else if (a === "stop") pomoStop(); else if (a === "skip") pomoSkip();
     else if (a === "min" || a === "close") { dismissed = true; if (page === "pomodoro") pomoClose(); }
     draw();
   });
