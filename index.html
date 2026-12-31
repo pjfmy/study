@@ -1526,12 +1526,6 @@ html:not(#g) body .hm-ns input::placeholder{color:var(--muted);font-weight:600}
 html:not(#g) body .hm-ns:focus-within{box-shadow:var(--pg-sh,none),inset 0 0 0 1.5px var(--blue,#4C8DFF)}
 </style>
 <style id="step6-css">
-/* separate glass navigation bar on Storage */
-.sttabs{display:inline-flex;gap:4px;padding:5px;margin:4px 0 16px;border-radius:999px;background:var(--pg-bg,var(--card));border:1px solid var(--pg-edge,var(--line));box-shadow:var(--pg-sh,none);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)}
-.sttabs button{height:36px;padding:0 20px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:700 .88rem var(--head);cursor:pointer}
-.sttabs button.on{background:var(--pg-bg-on,var(--soft));box-shadow:var(--pg-sh,none),var(--pg-ring,inset 0 0 0 1px var(--line))}
-[data-sttab="history"] > :not(h1):not(.sttabs):not(#stHist){display:none!important}
-[data-sttab="storage"] > #stHist{display:none}
 /* all search bars = the PDF viewer's glass pill */
 html:not(#g) body .hm-search,html:not(#g) body .stsearch,html:not(#g) body .hm-ns,html:not(#g) body .cb-search{display:flex;align-items:center;gap:8px;height:42px;box-sizing:border-box;padding:0 14px;border-radius:999px;border:1px solid var(--pg-edge,var(--line));background:var(--pg-bg,var(--card));box-shadow:var(--pg-sh,none);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);color:var(--muted)}
 html:not(#g) body .hm-search svg,html:not(#g) body .stsearch svg,html:not(#g) body .hm-ns svg{width:15px;height:15px;opacity:.7;flex:none}
@@ -4917,7 +4911,7 @@ html:not(#g) body .tg-over .tg-word.tg-ok{background:#0b0b0f;color:#34d399;borde
           const eb = el("button", "tg-btn tg-small", "Edit"), db = el("button", "tg-btn tg-small", "Delete");
           eb.type = "button"; db.type = "button";
           eb.onclick = () => { editIdx = i; draw(); const f = root.querySelector(".tg-ft"); if (f) f.focus(); };
-          db.onclick = () => { if (!confirm("Delete this item?")) return; data.custom.splice(i, 1); if (editIdx === i) editIdx = -1; else if (editIdx > i) editIdx--; save(); draw(); };
+          db.onclick = () => { if (!confirm("Delete this item?")) return; if (window.pjTrash && typeof store !== "undefined") { const cid = Object.keys(store.game || {}).find(k => store.game[k] === data); if (cid) window.pjTrash.bin("word", data.custom[i].t, data.custom[i], i, cid); } data.custom.splice(i, 1); if (editIdx === i) editIdx = -1; else if (editIdx > i) editIdx--; save(); draw(); };
           acts.appendChild(eb); acts.appendChild(db); it.appendChild(tx); it.appendChild(acts); p.appendChild(it);
         });
       }
@@ -4991,14 +4985,8 @@ function gameLog(c){
 
 /* ===== shared helpers (used by History, Calendar and the quiz results) ===== */
 EV_TYPES.study = ["Study", "#3A5BD9"];
-const weekStart = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return d; };
 /* quiz results are kept per GROUP (the heading you gave it), not per question type */
-const G_EARLIER = "Earlier quizzes", G_SINGLE = "Single questions", G_PALETTE = ["#3B82F6", "#F97316", "#10B981", "#A855F7", "#84CC16", "#6366F1", "#A16207", "#0EA5E9"];
-function groupColor(name){
-  if (name === G_EARLIER) return "#8E9BBF"; if (name === G_SINGLE) return "#64748B";
-  let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return G_PALETTE[h % G_PALETTE.length];
-}
+const G_EARLIER = "Earlier quizzes", G_SINGLE = "Single questions";
 
 /* ===== EXPORT: bottom navigation bar (same look as the hub) + the Game page ===== */
 function tgExportGlue(){
@@ -5682,20 +5670,15 @@ interactiveChapter = function(c){
 .hmain{flex:1;min-width:0}
 .hmain b{display:block;font:700 .95rem var(--head)}
 .hmain small{display:block;color:var(--muted);font:.78rem var(--head)}
-.hchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
-.hchip{font:600 .72rem var(--head);padding:1px 9px;border:1px solid var(--line);border-radius:12px}
-.hchip i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
 .hscore{text-align:right;flex:none}
 .hscore small{display:block;color:var(--muted);font:.75rem var(--head);margin-top:3px}
 .hup{color:var(--good)} .hdown{color:var(--bad)}
 .hfilter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
-.hfilter .sp{flex:1}
 `;
   document.head.appendChild(st);
 
 
   /* ---- 3. History: a diary of every quiz and game, grouped by day ---- */
-  let hScope = "cur", hFilter = "all", hLimit = 30;
   const dayName = t => {
     const k = ymd(new Date(t)), y = new Date(); y.setDate(y.getDate() - 1);
     return k === todayStr() ? "Today" : k === ymd(y) ? "Yesterday" : new Date(t).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -5706,69 +5689,22 @@ interactiveChapter = function(c){
     (scope === "all" ? allChapters() : [current()]).filter(Boolean).forEach(c => {
       const title = plain(c.title) || "Untitled chapter";
       quizLog(c).forEach(a => out.push({
-        ref: a, t: a.t, src: a.src, kind: "quiz", cid: c.id, group: c.id + "|quiz", chapter: title, label: "Quiz", ok: a.right, n: a.total,
-        parts: Object.keys(a.groups || {}).filter(k => a.groups[k] && a.groups[k][1]).map(k => [k, a.groups[k][0], a.groups[k][1], groupColor(k)])
+        ref: a, t: a.t, src: a.src, kind: "quiz", cid: c.id, group: c.id + "|quiz", chapter: title, label: "Quiz", ok: a.right, n: a.total
       }));
       gameLog(c).filter(x => x.total).forEach(x => {
         const k = gKey(x), g = H_GAMES.find(z => z[0] === k);
-        out.push({ ref: x, t: x.t, src: x.src, kind: "game", cid: c.id, group: c.id + "|" + k, chapter: title, label: "Game \u00b7 " + g[1], ok: x.right, n: x.total, parts: [], score: x.score });
+        out.push({ ref: x, t: x.t, src: x.src, kind: "game", cid: c.id, group: c.id + "|" + k, chapter: title, label: "Game \u00b7 " + g[1], ok: x.right, n: x.total, score: x.score });
       });
     });
     const cid = (current() || {}).id;
-    (store.pomoLog || []).forEach(e => { if (scope === "all" || e.cid === cid) out.push({ ref: e, t: e.t, src: e.src, kind: "pomo", cid: e.cid || "", bid: e.bid || "", group: "pomo", chapter: e.title || "", what: (window.pomoWhat ? window.pomoWhat(e) : (e.title || "")), label: "Focus session", ok: 0, n: 0, min: e.min, planned: e.planned || e.min, parts: [] }); });
-    (store.readLog || []).forEach(e => { if (e.sec >= 5 && (scope === "all" || e.cid === cid)) { const ch = e.cid ? store.custom.find(x => x.id === e.cid) : null; out.push({ ref: e, t: e.last || e.t, kind: "read", src: e.src, cid: e.cid || "", bid: e.bid || "", group: "read", chapter: ch ? plain(ch.title) : e.title || "Note", label: "Reading", mode: e.m || "", ok: 0, n: 0, sec: e.sec, parts: [] }); } });
+    (store.pomoLog || []).filter(pjLive).forEach(e => { if (scope === "all" || e.cid === cid) out.push({ ref: e, t: e.t, src: e.src, kind: "pomo", cid: e.cid || "", bid: e.bid || "", group: "pomo", chapter: e.title || "", what: (window.pomoWhat ? window.pomoWhat(e) : (e.title || "")), label: "Focus session", ok: 0, n: 0, min: e.min, planned: e.planned || e.min }); });
+    (store.readLog || []).filter(pjLive).forEach(e => { if (e.sec >= 5 && (scope === "all" || e.cid === cid)) { const ch = e.cid ? store.custom.find(x => x.id === e.cid) : null; out.push({ ref: e, t: e.last || e.t, kind: "read", src: e.src, cid: e.cid || "", bid: e.bid || "", group: "read", chapter: ch ? plain(ch.title) : e.title || "Note", label: "Reading", mode: e.m || "", ok: 0, n: 0, sec: e.sec }); } });
     out.sort((a, b) => a.t - b.t);
     const prev = {};
     out.forEach(s => { if (s.kind === "pomo" || s.kind === "read") { s.delta = null; return; } const p = prev[s.group]; s.delta = p ? pcn(s.ok, s.n) - pcn(p.ok, p.n) : null; prev[s.group] = s; });
     return out.sort((a, b) => b.t - a.t);
   }
   window.histItems = histItems; window.histDayName = dayName; window.histPcn = pcn;
-  window.setHScope = v => { hScope = v; hLimit = 30; renderHistory(); };
-  window.setHFilter = v => { hFilter = v; hLimit = 30; renderHistory(); };
-  window.moreHist = () => { hLimit += 30; renderHistory(); };
-
-  window.renderHistory = function () {
-    view = target("history"); if (!view) return;
-    const c = current(); if (!c) return emptyState();
-    const all = histItems(hScope), list = all.filter(s => hFilter === "all" || s.kind === hFilter), shown = list.slice(0, hLimit);
-    const qg = all.filter(s => s.kind !== "pomo"), weekN = qg.filter(s => s.t >= weekStart(0).getTime()).length, focusMin = all.reduce((m, s) => m + (s.kind === "pomo" ? s.min : 0), 0);
-    const fm = m => m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min";
-    const best = qg.length ? Math.max(...qg.map(s => pcn(s.ok, s.n))) : null;
-    const btn = (on, fn, t) => `<button class="btn small${on ? " alt" : ""}" onclick="${fn}">${t}</button>`;
-
-    let rows = "", lastDay = "";
-    shown.forEach(s => {
-      if (s.kind === "pomo") {
-        const dn0 = dayName(s.t); if (dn0 !== lastDay) { rows += `<div class="hday">${esc(dn0)}</div>`; lastDay = dn0; }
-        rows += `<div class="hrow"><i class="hbar" style="background:var(--blue)"></i><div class="hmain"><b>Focus session</b><small>${esc(hTime(s.t))}${s.what ? " \u00b7 " + esc(s.what) : ""}${pjSrcTag(s.src)}</small></div><div class="hscore"><span class="pbox sm">${s.min} min</span><small>${s.min < s.planned ? "stopped early (planned " + s.planned + ")" : "completed"}</small></div></div>`;
-        return;
-      }
-      const p = pcn(s.ok, s.n), dn = dayName(s.t), color = p >= 70 ? "var(--good)" : p >= 40 ? "#EAB308" : "var(--bad)";
-      if (dn !== lastDay) { rows += `<div class="hday">${esc(dn)}</div>`; lastDay = dn; }
-      const delta = s.delta == null ? "first try" : s.delta === 0 ? "same as last time" : `<span class="${s.delta > 0 ? "hup" : "hdown"}">${s.delta > 0 ? "&#9650; " : "&#9660; "}${Math.abs(s.delta)}%</span> vs last time`;
-      rows += `<div class="hrow"><i class="hbar" style="background:${color}"></i>
-        <div class="hmain"><b>${esc(s.label)}</b><small>${esc(hTime(s.t))}${hScope === "all" ? " \u00b7 " + esc(s.chapter) : ""}${s.score ? " \u00b7 score " + s.score : ""}${pjSrcTag(s.src)}</small>
-          ${s.parts.length ? `<div class="hchips">${s.parts.map(q => `<span class="hchip"><i style="background:${q[3]}"></i>${esc(q[0])} ${q[1]}/${q[2]}</span>`).join("")}</div>` : ""}</div>
-        <div class="hscore"><span class="pbox sm">${p}%</span><small>${s.ok}/${s.n} \u00b7 ${delta}</small></div></div>`;
-    });
-
-    const g = (store.game || {})[c.id], missed = hScope === "cur" && g && g.missed ? g.missed : [];
-    view.innerHTML = `
-      <h1>History</h1>
-      ${hScope === "cur" ? picker() : ""}
-      <div class="hfilter">${btn(hScope === "cur", "setHScope('cur')", "This chapter")}${btn(hScope === "all", "setHScope('all')", "All chapters")}<span class="sp"></span>${btn(hFilter === "all", "setHFilter('all')", "Everything")}${btn(hFilter === "quiz", "setHFilter('quiz')", "Quizzes")}${btn(hFilter === "game", "setHFilter('game')", "Games")}${btn(hFilter === "pomo", "setHFilter('pomo')", "Focus")}</div>
-      <div class="stats">
-        <div class="stat"><b>${qg.length}</b><small>Sessions in total</small></div>
-        <div class="stat"><b>${weekN}</b><small>This week</small></div>
-        <div class="stat"><b>${best == null ? "-" : best + "%"}</b><small>Best session</small></div>
-        <div class="stat"><b class="hsm">${all.length ? esc(hDate(all[0].t)) : "-"}</b><small>Last activity</small></div>
-        <div class="stat"><b class="hsm">${fm(focusMin)}</b><small>Focus time</small></div>
-      </div>
-      <div class="card"><h2>Sessions</h2>${rows || "<p style='margin:0'>Nothing here yet. Take a quiz or play a game and it will be listed with the date and time.</p>"}
-        ${list.length > shown.length ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn small" onclick="moreHist()">Show older (${list.length - shown.length} more)</button></div>` : ""}</div>
-      ${missed.length ? `<div class="card"><h2>Words to review</h2><p class="hnote" style="margin-top:0">You missed these in your last Typing or Definitions round.</p>
-        ${missed.map(m => `<div class="vrow"><b>${esc(m.a)}</b><small>${esc(m.p)}</small></div>`).join("")}</div>` : ""}`;
-  };
 })();
 /* ==========================================================================
    OFFLINE COPY (data HTML + export HTML): keep studying, keep progress
@@ -6026,12 +5962,11 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   /* ---- History page: the history of all materials, PDFs, results, focus sessions ---- */
   window.renderHistoryPage = function () {
     view = target("history"); if (!view) return;
+    sHL = 20;
     view.innerHTML = '<h1>History</h1><div class="card" id="histCard"><p>Loading…</p></div>';
     fillHistoryCard();
   };
-  let sHF = "all", sHL = 20, sHS = "all", sSel = "";
-  window.setSHS = v => { sHS = v; sHL = 20; fillHistoryCard(); };
-  window.setSSel = v => { sSel = v; sHS = "sel"; sHL = 20; fillHistoryCard(); };
+  let sHF = "all", sHL = 20;
   window.setSHF = v => { sHF = v; sHL = 20; fillHistoryCard(); };
   window.moreSH = () => { sHL += 20; fillHistoryCard(); };
   let sOpenDay;   /* undefined = first visit: the newest day opens; only one day is open at a time */
@@ -6045,26 +5980,21 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   window.toggleHDay = el => { const k = el.dataset.day; sOpenDay = sOpenDay === k ? null : k; const b = $("histCard"); if (b) applyHDays(b); };
   async function fillHistoryCard() {
     const box = $("histCard"); if (!box) return;
-    let books = []; try { books = (await bdb("readonly", s => s.getAll()) || []).sort((a, b) => b.added - a.added); } catch (e) {}
-    const chs = store.custom || [], all = window.histItems("all");
-    if (!sSel || !(sSel[0] === "c" ? chs.some(c => c.id === sSel.slice(2)) : books.some(b => b.id === sSel.slice(2)))) { const cu = (typeof current === "function") ? current() : null; sSel = cu ? "c:" + cu.id : chs[0] ? "c:" + chs[0].id : books[0] ? "b:" + books[0].id : ""; }
-    const inSel = s => !!sSel && (sSel[0] === "c" ? s.cid === sSel.slice(2) : s.bid === sSel.slice(2));
-    const scoped = all;
-    const list = scoped.filter(s => sHF === "all" || s.kind === sHF), shown = list.slice(0, sHL);
-    const selName = sSel ? (sSel[0] === "c" ? plain((chs.find(c => c.id === sSel.slice(2)) || {}).title || "") : (books.find(b => b.id === sSel.slice(2)) || {}).title || "") : "";
-    const opts = chs.map(c => `<option value="c:${c.id}"${sSel === "c:" + c.id ? " selected" : ""}>${esc(plain(c.title))}</option>`).join("") + books.map(b => `<option value="b:${b.id}"${sSel === "b:" + b.id ? " selected" : ""}>${esc(b.title)} (PDF)</option>`).join("");
+    await pjLoadBookIds();
+    const all = window.histItems("all");
+    const list = all.filter(s => sHF === "all" || s.kind === sHF), shown = list.slice(0, sHL);
     const fm = m => m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min";
     const focusMin = all.reduce((m, s) => m + (s.kind === "pomo" ? s.min : 0), 0), qg = all.filter(s => s.kind !== "pomo" && s.kind !== "read");
     const rdSum = f => Math.round(all.reduce((m, s) => m + (s.kind === "read" && f(s) ? s.sec : 0), 0) / 60), readNotes = rdSum(s => !s.bid && s.mode !== "cards"), readCards = rdSum(s => !s.bid && s.mode === "cards"), readPdf = rdSum(s => !!s.bid);
     const btn = (on, k, t) => `<button class="btn small${on ? " alt" : ""}" onclick="setSHF('${k}')">${t}</button>`;
-    const dayN = {}; shown.forEach(s => { const d = window.histDayName(s.t); dayN[d] = (dayN[d] || 0) + 1; });
+    const dayN = {}; list.forEach(s => { const d = window.histDayName(s.t); dayN[d] = (dayN[d] || 0) + 1; });
     if (!shown.some(s => window.histDayName(s.t) === sOpenDay) && sOpenDay !== null) sOpenDay = shown.length ? window.histDayName(shown[0].t) : null;
     sShown = shown;
     const short = shortVisits().length;
     const del = i => RO ? "" : `<button type="button" class="hs-del" aria-label="Remove from History" title="Remove from History" onclick="histDel(${i})">${HX}</button>`;
     let rows = "", last = "";
     shown.forEach((s, i) => {
-      const dn = window.histDayName(s.t); if (dn !== last) { rows += `<div class="hday hd2" data-day="${esc(dn)}" role="button" tabindex="0" onclick="toggleHDay(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleHDay(this)}">${esc(dn)}<span class="hdn">${dayN[dn]}</span></div>`; last = dn; }
+      const dn = window.histDayName(s.t); if (dn !== last) { rows += `<div class="hday hd2" data-day="${esc(dn)}" role="button" tabindex="0" onclick="toggleHDay(this)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleHDay(this)}">${esc(dn)}<span class="hdn">${dayN[dn]}</span>${RO ? "" : `<button type="button" class="hs-day" title="Remove this day from History" onclick="event.stopPropagation();histDelDay('${esc(dn)}')">Remove day</button>`}</div>`; last = dn; }
       if (s.kind === "read") { const mn = Math.floor(s.sec / 60); rows += `<div class="hrow"><i class="hbar" style="background:var(--blue)"></i><div class="hmain"><b>${esc(s.chapter)}</b><small>${esc(hTime(s.t))} \u00b7 ${s.bid ? "PDF" : s.mode === "cards" ? "Reading time (cards)" : s.mode === "notes" ? "Reading time (notes)" : "Reading time"}${pjSrcTag(s.src)}</small></div><div class="hscore"><span class="pbox sm">${mn >= 1 ? "read " + fm(mn) : "read " + Math.floor(s.sec) + " sec"}</span></div>${del(i)}</div>`; return; }
       if (s.kind === "pomo") { rows += `<div class="hrow"><i class="hbar" style="background:var(--blue)"></i><div class="hmain"><b>Focus session</b><small>${esc(hTime(s.t))}${s.what ? " \u00b7 " + esc(s.what) : ""}${pjSrcTag(s.src)}</small></div><div class="hscore"><span class="pbox sm">${s.min} min</span></div>${del(i)}</div>`; return; }
       const p = window.histPcn(s.ok, s.n), color = p >= 70 ? "var(--good)" : p >= 40 ? "#EAB308" : "var(--bad)";
@@ -6083,7 +6013,7 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   let sShown = [];
   const HX = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const HCLOCK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
-  const shortVisits = () => (store.readLog || []).filter(e => e.sec >= 5 && e.sec < 60);
+  const shortVisits = () => (store.readLog || []).filter(e => e.sec >= 5 && e.sec < 60 && pjLive(e));
   const histRedraw = () => { if (target("history")) fillHistoryCard(); if (target("pomodoro") && window.renderPomodoro) window.renderPomodoro(); };
   /* the stored list an item lives in */
   function histList(s) {
@@ -6101,7 +6031,11 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
     if (!L) return null;
     entries.forEach(e => { let i = L.indexOf(e); if (i < 0) i = L.findIndex(x => x.t === e.t && x.kind === e.kind && x.cid === e.cid); if (i >= 0) gone.push([i, L.splice(i, 1)[0]]); });
     if (!gone.length) return null;
-    return () => { const B = listNow(); if (!B) return; gone.slice().reverse().forEach(([i, e]) => { if (!B.some(x => x.t === e.t && x.kind === e.kind && x.cid === e.cid)) B.splice(Math.min(i, B.length), 0, e); }); persist(); histRedraw(); };
+    const kind = L === store.pomoLog ? "pomo" : L === store.readLog ? "read" : Object.values(store.results || {}).some(r => r && r.log === L) ? "quiz" : "game";
+    const tids = gone.map(([i, e]) => { const cid = e.cid || Object.keys((kind === "quiz" ? store.results : store.game) || {}).find(k => ((kind === "quiz" ? store.results : store.game)[k] || {}).log === L) || "";
+      const c = (store.custom || []).find(x => x.id === cid);
+      return window.pjTrash.bin(kind, ({ pomo: "Focus session", read: "Reading time", quiz: "Quiz result", game: "Game result" })[kind] + (c ? " \u00b7 " + plain(c.title) : ""), e, i, cid); });
+    return () => { tids.slice().reverse().forEach(t => window.pjTrash.unbin(t)); persist(); histRedraw(); };
   }
   window.histDel = i => {
     if (RO) return; const s = sShown[i]; if (!s) return;
@@ -6110,13 +6044,32 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
     persist(); histRedraw();
     window.pjTrash.undoToast("Removed from History: " + (s.kind === "read" ? s.chapter : s.kind === "pomo" ? "Focus session" : s.label + " \u00b7 " + s.chapter), undo);
   };
+  window.histDelDay = day => {
+    if (RO) return; if (window.readTimerSave) window.readTimerSave();
+    const pick = () => window.histItems("all").filter(s => (sHF === "all" || s.kind === sHF) && window.histDayName(s.t) === day);
+    const n = pick().length; if (!n) return histRedraw();
+    hDlg(`<div class="tr-dlg"><h3>Remove ${n} ${n === 1 ? "entry" : "entries"} from ${esc(day)}?</h3><p>${sHF === "all" ? "Everything listed on this day" : "Only the type you are filtering"} is removed from History. You can Undo right after.</p><div class="hrow"><button type="button" class="tr-btn" onclick="hDlgClose()">Cancel</button><button type="button" class="tr-btn solid" id="hsDay">Remove</button></div></div>`);
+    $("hsDay").onclick = () => {
+      hDlgClose();
+      const lists = {};
+      pick().forEach(s => { const k = s.kind + "|" + (s.kind === "quiz" || s.kind === "game" ? s.cid : ""); (lists[k] = lists[k] || []).push(s); });
+      const undos = Object.values(lists).map(g => {
+        const refs = g.map(s => s.ref);
+        if (g[0].kind === "read" && window.readTimerDrop) window.readTimerDrop(refs);
+        return histTake(() => histList(g[0]), refs);
+      }).filter(Boolean);
+      if (!undos.length) return histRedraw();
+      persist(); histRedraw();
+      window.pjTrash.undoToast("Removed " + day + " from History", () => undos.forEach(u => u()));
+    };
+  };
   window.histClearShort = () => {
     if (RO) return; if (window.readTimerSave) window.readTimerSave();
     const n = shortVisits().length, w = n === 1 ? "visit" : "visits"; if (!n) return histRedraw();
     hDlg(`<div class="tr-dlg"><h3>Clear ${n} ${w} under 1 min?</h3><p>Only these short reading visits are removed from History. Quizzes, games and focus sessions stay.</p><div class="hrow"><button type="button" class="tr-btn" onclick="hDlgClose()">Cancel</button><button type="button" class="tr-btn solid" id="hsYes">Clear</button></div></div>`);
     $("hsYes").onclick = () => {
       hDlgClose();
-      const all = (store.readLog || []).filter(e => e.sec < 60), count = shortVisits().length;
+      const all = (store.readLog || []).filter(e => e.sec < 60 && pjLive(e)), count = shortVisits().length;
       if (window.readTimerDrop) window.readTimerDrop(all);
       const undo = histTake(() => store.readLog, all); if (!undo) return histRedraw();
       persist(); histRedraw();
@@ -6647,7 +6600,7 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   const whatFocus = e => e.kind === "task" ? "Task: " + e.title : e.kind === "book" ? "Book: " + e.title : (e.kind === "chap" || (!e.kind && e.cid)) ? "Material: " + (e.subject ? e.subject + " \u00b7 " : "") + e.title : (e.title || "Focus");
   window.pomoWhat = whatFocus;
   function histHtml() {
-    const log = (store.pomoLog || []).slice().sort((x, y) => y.t - x.t);
+    const log = (store.pomoLog || []).filter(pjLive).sort((x, y) => y.t - x.t);
     if (!log.length) return '<p class="pm-empty">No focus sessions yet. Press Start to begin your first one.</p>';
     const days = {}, order = [];
     log.slice(0, 120).forEach(e => { const d = ymd(new Date(e.t)); if (!days[d]) { days[d] = []; order.push(d); } days[d].push(e); });
@@ -6838,7 +6791,7 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
 /* ==========================================================================
    FOLD BUTTONS. A small button at the top right of a page hides / shows everything foldable on it,
    and a click on a title folds just that part:
-   Notes (cards) are remembered on this device; Quiz (parts) and History (days) start open each time.
+   Notes (cards) are remembered on this device; Quiz (parts) start open each time.
    ========================================================================== */
 (function () {
   "use strict";
@@ -6846,7 +6799,7 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON_HIDE = SVG('<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>');   /* arrows toward the middle: fold everything */
   const ICON_SHOW = SVG('<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>');   /* arrows away from the middle: open everything */
-  const mem = { quiz: new Set(), history: new Set() };
+  const mem = { quiz: new Set() };
   const cardF = (page, render, pref, noun) => ({
     page, render, pref, noun,
     units: root => [...root.querySelectorAll(".card")].filter(c => !c.classList.contains("empty") && c.querySelector("h2")),
@@ -6861,12 +6814,7 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
       units: root => [...root.querySelectorAll(".qgroup")].filter(g => g.querySelector(".qhead")),
       mark: u => { u.classList.add("gq"); return u.querySelector(".qhead"); },
       key: u => u.id, hk: h => { const g = h.closest(".qgroup"); return g ? g.id : null; },
-      paint: (u, off) => u.classList.toggle("gcol", off) },
-    { page: "history", render: "renderHistory", mem: "history", noun: "days",
-      units: root => [...root.querySelectorAll(".hday")],
-      mark: u => { u.classList.add("gh"); return u; },
-      key: u => u.textContent.trim(), hk: h => h.textContent.trim(),
-      paint: (u, off) => { u.classList.toggle("gcol", off); for (let n = u.nextElementSibling; n && n.classList.contains("hrow"); n = n.nextElementSibling) n.classList.toggle("gfold", off); } }
+      paint: (u, off) => u.classList.toggle("gcol", off) }
   ];
   const bag = f => (store[f.pref] = store[f.pref] || {});
   const isOff = (f, k) => f.pref ? !!bag(f)[k] : mem[f.mem].has(k);
@@ -6908,13 +6856,13 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
     };
   });
   document.addEventListener("click", e => {
-    const h = e.target.closest && e.target.closest(".card.gcard h2, .qgroup.gq .qhead, .hday.gh"); if (!h) return;
+    const h = e.target.closest && e.target.closest(".card.gcard h2, .qgroup.gq .qhead"); if (!h) return;
     const f = F.find(x => { const r = target(x.page); return r && r.contains(h); }); if (!f) return;
     const k = f.hk(h), root = target(f.page); if (k == null) return;
     setOff(f, k, !isOff(f, k)); save(f); sync(f, root);
   });
   document.addEventListener("keydown", e => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".card.gcard h2, .qgroup.gq .qhead, .hday.gh")) { e.preventDefault(); e.target.click(); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".card.gcard h2, .qgroup.gq .qhead")) { e.preventDefault(); e.target.click(); }
   });
   const arrow = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\") center/contain no-repeat";
   const st = document.createElement("style");
@@ -6922,9 +6870,9 @@ nav button.onbtn.bad:not(.active) svg{animation:offpulse 1.6s ease-in-out infini
 h1.ghead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .gtog{width:38px;height:38px;flex:none;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
 .gtog:hover{border-color:var(--blue)} .gtog svg{width:20px;height:20px}
-.card.gcard h2,.qgroup.gq .qhead,.hday.gh{position:relative;padding-right:32px;cursor:pointer;user-select:none}
-.card.gcard h2::after,.qgroup.gq .qhead::after,.hday.gh::after{content:"";position:absolute;right:2px;top:50%;width:20px;height:20px;margin-top:-10px;background:currentColor;opacity:.5;transition:transform .2s;-webkit-mask:${arrow};mask:${arrow}}
-.card.gcol h2::after,.qgroup.gcol .qhead::after,.hday.gcol::after{transform:rotate(-90deg)}
+.card.gcard h2,.qgroup.gq .qhead{position:relative;padding-right:32px;cursor:pointer;user-select:none}
+.card.gcard h2::after,.qgroup.gq .qhead::after{content:"";position:absolute;right:2px;top:50%;width:20px;height:20px;margin-top:-10px;background:currentColor;opacity:.5;transition:transform .2s;-webkit-mask:${arrow};mask:${arrow}}
+.card.gcol h2::after,.qgroup.gcol .qhead::after{transform:rotate(-90deg)}
 .card.gcol > :not(:first-child){display:none}
 .card.gcol h2{margin-bottom:0}
 .qgroup.gcol > :not(.qhead){display:none}
@@ -7124,6 +7072,13 @@ const HM_KEYS = Object.keys(HM_COL);
 const HM_FONT = { mono: 'ui-monospace,"SF Mono",Consolas,monospace', sans: 'system-ui,"Segoe UI",Arial,sans-serif', serif: 'Georgia,"Times New Roman",serif' };
 let hFolder = SHARE_ROOT || null, hQ = "", hSortBy = "recent", hSortSet = false, hItems = [], hLoaded = false, hDrag = null, hDraft = null, hMoved = false, hZ = 5;
 const hUrl = {}, hCov = new Map();
+/* History and statistics only show reading / focus records whose note or PDF is still in the app.
+   Nothing is erased, so restoring from Trash brings the records back. */
+let pjBookIds = null;
+const pjLoadBookIds = () => bdbRaw("readonly", s => s.getAllKeys()).then(k => { pjBookIds = new Set(k || []); }).catch(() => {});
+const pjLive = e => e.bid ? !inTrash(e.bid) && (!pjBookIds || pjBookIds.has(e.bid)) : !e.cid || (store.custom || []).some(c => c.id === e.cid) || allChapters().some(c => c.id === e.cid);
+setTimeout(pjLoadBookIds, 0); setInterval(pjLoadBookIds, 4000);
+
 const hFolderById = id => hF().find(f => f.id === id);
 const hKids = id => hF().filter(f => (f.parent || null) === id);
 const hFiles = id => store.custom.filter(c => (c.folder || null) === id);
@@ -7824,9 +7779,6 @@ window.mzArt = function(html){
     right.forEach(x => holder.appendChild(x));
     bar.insertBefore(left, search);
   };
-  /* History is its own page now; it lists everything, and sessions made offline carry an "Offline" tag */
-  const hp = window.renderHistoryPage;
-  window.renderHistoryPage = function(){ hp.apply(this, arguments); if (window.setSHS) window.setSHS("all"); };
 })();
 /* the reader closes by itself when you go to another page (header or menu) */
 (function(){ const g0 = window.go; if (typeof g0 !== "function") return; window.go = function(){ if (document.getElementById("docReader")) closeReader(); return g0.apply(this, arguments); }; })();
@@ -8093,8 +8045,9 @@ window.mzArt = function(html){
     const L = list(), gone = [];
     ids.forEach(id => { const i = L.findIndex(x => x.id === id); if (i >= 0) gone.push([i, L.splice(i, 1)[0]]); });
     if (!gone.length) return null;
+    const tids = gone.map(([i, x]) => window.pjTrash.bin("sticky", x.text || x.note || x.quote || "Sticky note", x, i));
     save(); gone.forEach(g => refresh(g[1]));
-    return () => { const B = list(); gone.slice().reverse().forEach(([i, x]) => { if (!B.some(y => y.id === x.id)) B.splice(Math.min(i, B.length), 0, x); }); save(); gone.forEach(g => refresh(g[1])); };
+    return () => { tids.slice().reverse().forEach(t => window.pjTrash.unbin(t)); save(); gone.forEach(g => refresh(g[1])); };
   };
 
   /* ---------- PDF: remember the page and the selected boxes (in % of the page, so zoom does not matter) ---------- */
@@ -8205,7 +8158,7 @@ window.mzArt = function(html){
     };
     if (ok) ok.onclick = doSave;
     const del = bg.querySelector("#snDel");
-    if (del) del.onclick = () => { if (!confirm("Delete this sticky note?")) return; const a = list(), i = a.indexOf(s); if (i >= 0) a.splice(i, 1); closePop(); save(); refresh(s); if (page === "saving" && typeof renderSaving === "function") renderSaving(); };
+    if (del) del.onclick = () => { if (!confirm("Move this sticky note to Trash?")) return; closePop(); window.snRemove([s.id]); if (page === "saving" && typeof renderSaving === "function") renderSaving(); };
     tx.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && ok) { e.preventDefault(); doSave(); } });
     if (!ro) setTimeout(() => tx.focus(), 30);
   }
@@ -9298,6 +9251,7 @@ html:not(#g) body p.tr-empty{border-top:1px solid var(--line);width:100%;max-wid
 @keyframes trin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 </style>
 <style id="pj-history-css">
+html:not(#g) body .hs-day{margin:0 34px 0 auto;padding:4px 12px;border:1px solid var(--pg-edge,var(--line));border-radius:999px;background:transparent;color:var(--bad);font:700 .74rem var(--head);text-transform:none;letter-spacing:0;cursor:pointer}
 /* ===== HISTORY: Sessions in one rounded glass card, a small glass remove button on each row ===== */
 html:not(#g) body .hses{background:var(--pg-bg,var(--card));border:1px solid var(--pg-edge,var(--line));box-shadow:var(--pg-sh,none);border-radius:26px;-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);padding:20px 24px;box-sizing:border-box;color:var(--ink)}
 .hses-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
@@ -9393,6 +9347,32 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
     return made;
   }
 
+  /* ---------- small things (sticky notes, events, tasks, words, History entries) ---------- */
+  const arr = (o, k) => (o[k] = Array.isArray(o[k]) ? o[k] : []);
+  const has = c => (store.custom || []).some(x => x.id === c) || allChapters().some(x => x.id === c);
+  function home(e) {
+    if (e.kind === "sticky") return arr(store, "stickies");
+    if (e.kind === "event") return arr(store, "events");
+    if (e.kind === "task") return arr(store, "pomoTasks");
+    if (e.kind === "pomo") return arr(store, "pomoLog");
+    if (e.kind === "read") return arr(store, "readLog");
+    if (!has(e.cid)) return null;
+    if (e.kind === "quiz") return arr((store.results = store.results || {})[e.cid] = store.results[e.cid] || {}, "log");
+    const g = (store.game = store.game || {})[e.cid] = store.game[e.cid] || {};
+    return arr(g, e.kind === "word" ? "custom" : "log");
+  }
+  function bin(kind, title, data, pos, cid) {
+    const e = { id: uid("t"), type: "item", kind, title: String(title || "Item").slice(0, 80), at: Date.now(), from: null, folders: [], notes: [], books: [], look: {}, lay: {}, pins: [], data: copy(data), pos, cid: cid || "" };
+    list().push(e); return e.id;
+  }
+  function unbin(id) {
+    const e = list().find(x => x.id === id); if (!e) return true;
+    const L = home(e); if (!L) return false;
+    const j = JSON.stringify(e.data);
+    if (!L.some(x => JSON.stringify(x) === j)) L.splice(Math.min(e.pos, L.length), 0, copy(e.data));
+    store.trash = list().filter(x => x !== e); return true;
+  }
+
   /* ---------- restore ---------- */
   async function restore(ids, quiet) {
     if (RO) return;
@@ -9402,6 +9382,7 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
     let have = new Set(); try { have = new Set((await bdbRaw("readonly", s => s.getAllKeys())) || []); } catch (e) {}
     const said = [];
     for (const e of entries) {
+      if (e.type === "item") { if (!unbin(e.id)) said.push("Restore the chapter of " + e.title + " first"); continue; }
       if (e.type === "book" && !e.books.some(b => have.has(b.id))) { said.push("The file of " + e.title + " is not in this copy, so it stays in Trash"); continue; }
       const to = e.from && hFolderById(e.from) ? e.from : null;
       if (e.from && !to) said.push(e.title + " went to Home (its old folder is gone or in Trash)");
@@ -9453,7 +9434,8 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
     const d = Math.floor((Date.now() - e.at) / DAY), left = Math.max(0, DAYS - d);
     const when = "deleted " + (d <= 0 ? "today" : count(d, "day") + " ago");
     let what;
-    if (e.type === "note") what = ["Notes"];
+    if (e.type === "item") what = [({ sticky: "Sticky note", event: "Calendar event", task: "Focus task", word: "Game word" })[e.kind] || "History entry"];
+    else if (e.type === "note") what = ["Notes"];
     else if (e.type === "book") what = [e.books[0] && e.books[0].kind === "image" ? "Image" : "PDF book", bkSize(sizeOf(e))];
     else { const n = e.folders.length - 1 + e.notes.length + e.books.length; what = ["Folder", n ? count(n, "item") : "empty"]; if (n) what.push(bkSize(sizeOf(e))); }
     if (e.books.some(b => b.noFile)) what.push("file not in this copy");
@@ -9466,7 +9448,7 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
     const heavy = all.reduce((n, e) => n + e.books.reduce((m, b) => m + (b.size || 0), 0), 0);
     v.innerHTML = `<div class="tr-page"><div class="hm-nb cr-nb"><button type="button" class="hm-back" data-a="back" aria-label="Back" title="Back">${BACK}</button><h1 class="pg-title">Trash</h1></div>
     <section class="tr-box" aria-label="Trash">
-      <div class="tr-bar" role="group" aria-label="Filter">${[["all", "All"], ["note", "Notes"], ["folder", "Folders"], ["book", "Books"]].map(f => `<button type="button" class="tr-btn${filter === f[0] ? " on" : ""}" data-f="${f[0]}" aria-pressed="${filter === f[0]}">${f[1]}</button>`).join("")}
+      <div class="tr-bar" role="group" aria-label="Filter">${[["all", "All"], ["note", "Notes"], ["folder", "Folders"], ["book", "Books"], ["item", "Other"]].map(f => `<button type="button" class="tr-btn${filter === f[0] ? " on" : ""}" data-f="${f[0]}" aria-pressed="${filter === f[0]}">${f[1]}</button>`).join("")}
         <span class="tr-right">${RO ? "" : `<button type="button" class="tr-btn red" data-a="empty"${all.length ? "" : " disabled"}>Empty trash</button>`}<button type="button" class="tr-btn tr-sort" data-a="sort" aria-label="Sort" aria-haspopup="menu">${sortSet ? SORTS[sort] : "Sort"}</button></span></div>
       ${rows.length ? rows.map(e => `<div class="tr-row" data-id="${e.id}"><div class="tr-main"><b>${esc(e.title)}</b><small>${esc(info(e))}</small></div>${RO ? "" : `<button type="button" class="tr-btn" data-a="restore">Restore</button><button type="button" class="tr-btn red round" data-a="forever" aria-label="Delete forever" title="Delete forever">${XICON}</button>`}</div>`).join("") : `<p class="tr-empty">${all.length ? "Nothing of this kind in Trash." : "Trash is empty."}</p>`}
       ${RO ? `<div class="tr-foot"><span>This copy is view only. Restore or delete these in the editable app.</span></div>`
@@ -9494,7 +9476,7 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
   }
 
   /* the Storage overview card asks for these */
-  window.pjTrash = { move, restore, undoToast, count: () => list().length, size: () => list().reduce((n, e) => n + sizeOf(e), 0),
+  window.pjTrash = { bin, unbin, move, restore, undoToast, count: () => list().length, size: () => list().reduce((n, e) => n + sizeOf(e), 0),
     pill: () => `<button type="button" class="btn small tr-pill" onclick="openTrash()">${ICON}<span>Trash</span>${list().length ? `<span class="tr-badge">${list().length}</span>` : ""}</button>` };
 
   /* ---------- every Delete now comes here ---------- */
@@ -9503,14 +9485,14 @@ html:not(#g) body .hses .hrow{margin-top:0;justify-content:flex-start}
   hDelF = id => move([["f", id]]);
   evDelete = id => {
     if (RO) return; const i = store.events.findIndex(x => x.id === id); if (i < 0) return;
-    const ev = store.events.splice(i, 1)[0]; if (evEdit === id) evEdit = null; persist(); refreshEvents();
-    undoToast("Deleted: " + ev.title, () => { if (!store.events.some(x => x.id === id)) store.events.splice(i, 0, ev); persist(); refreshEvents(); });
+    const ev = store.events.splice(i, 1)[0]; if (evEdit === id) evEdit = null; const tid = bin("event", ev.title, ev, i); persist(); refreshEvents();
+    undoToast("Deleted: " + ev.title, () => { unbin(tid); persist(); refreshEvents(); });
   };
   window.pfDel = id => {
     const T = store.pomoTasks || [], i = T.findIndex(x => x.id === id); if (i < 0) return;
     const task = T.splice(i, 1)[0], tg = store.pomoTarget, was = !!(tg && tg.k === "task" && tg.id === id);
-    if (was) store.pomoTarget = null; persist(); if (target("pomodoro")) window.renderPomodoro();
-    undoToast("Deleted: " + task.text, () => { const L = store.pomoTasks = store.pomoTasks || []; if (!L.some(x => x.id === id)) L.splice(i, 0, task); if (was && !store.pomoTarget) store.pomoTarget = tg; persist(); if (target("pomodoro")) window.renderPomodoro(); });
+    if (was) store.pomoTarget = null; const tid = bin("task", task.text, task, i); persist(); if (target("pomodoro")) window.renderPomodoro();
+    undoToast("Deleted: " + task.text, () => { unbin(tid); if (was && !store.pomoTarget) store.pomoTarget = tg; persist(); if (target("pomodoro")) window.renderPomodoro(); });
   };
   navButton();
   if (target("saving")) renderPage("saving");
@@ -10251,7 +10233,7 @@ html.pj-focus:not(#g):not(#pjf1):not(#pjf2)[data-pg="explain"] body #main{paddin
 
   /* taps on these never switch the widgets (buttons, links, inputs, bars, notes marks, pop-ups...) */
   const SKIP = 'a,button,input,select,textarea,label,summary,video,audio,iframe,[contenteditable="true"],[onclick],[role="button"],[role="dialog"],' +
-    '.sn-mark,.sn-pin,#snFab,.pd-top,.pd-pop,.hm-nb,nav,#layoutbar,#pdLW,#pdR,#rpR,#rpL,#bkPanel,.mz-gap,.gcard h2,.qgroup .qhead,.hday.gh,.hlb,.hdlg,#hmenu,.srch-box,#snPopBg';
+    '.sn-mark,.sn-pin,#snFab,.pd-top,.pd-pop,.hm-nb,nav,#layoutbar,#pdLW,#pdR,#rpR,#rpL,#bkPanel,.mz-gap,.gcard h2,.qgroup .qhead,.hlb,.hdlg,#hmenu,.srch-box,#snPopBg';
   const OVERLAYS = '#snPopBg,.hdlg,#hmenu,.srch-box,.hlb,#pdSres:not([hidden]),#pdSbox:focus-within';
 
   /* leave focus mode by itself when the reading screen is closed or another file is opened */
@@ -11497,9 +11479,9 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   }
   function dayHtml(k){
     const s = calc(), sec = s.all[k] || 0, on = t => key(t) === k, rows = [];
-    (store.pomoLog || []).filter(e => on(e.t)).forEach(e => rows.push(["Pomodoro", window.pomoWhat ? window.pomoWhat(e) : e.title || "Focus", e.min + " min"]));
+    (store.pomoLog || []).filter(e => on(e.t) && pjLive(e)).forEach(e => rows.push(["Pomodoro", window.pomoWhat ? window.pomoWhat(e) : e.title || "Focus", e.min + " min"]));
     const read = {};
-    (store.readLog || []).filter(e => (e.d || key(e.t)) === k).forEach(e => { const n = (e.title || "Untitled") + (e.m === "cards" ? " (cards)" : ""); read[n] = (read[n] || 0) + (e.sec || 0); });
+    (store.readLog || []).filter(e => (e.d || key(e.t)) === k && pjLive(e)).forEach(e => { const n = (e.title || "Untitled") + (e.m === "cards" ? " (cards)" : ""); read[n] = (read[n] || 0) + (e.sec || 0); });
     Object.keys(read).forEach(n => rows.push(["Reading", n, Math.max(1, Math.round(read[n] / 60)) + " min"]));
     try { window.histItems("all").filter(x => x.kind !== "pomo" && x.n > 0 && on(x.t)).forEach(x => rows.push([x.label || "Quiz", x.chapter || "", x.ok + "/" + x.n])); } catch (e) {}
     const v = s.done.has(k) ? "🔥" : s.rest[k] ? "💤" : "📅";
@@ -11959,9 +11941,9 @@ html.bv-ph .bv-info .bv-p{justify-content:center;min-width:0}
   }
   function daySecs(){
     const key = t => { const x = new Date(t); return ymd(x); }, pomo = {}, read = {}, all = {};
-    (store.pomoLog || []).forEach(e => { const k = key(e.t); pomo[k] = (pomo[k] || 0) + (e.min || 0) * 60; });
+    (store.pomoLog || []).filter(pjLive).forEach(e => { const k = key(e.t); pomo[k] = (pomo[k] || 0) + (e.min || 0) * 60; });
     const fromNum = n => { const s = String(n); return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6); };
-    (store.readLog || []).forEach(e => { const k = e.d ? fromNum(e.d) : key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
+    (store.readLog || []).filter(pjLive).forEach(e => { const k = e.d ? fromNum(e.d) : key(e.t); read[k] = (read[k] || 0) + (e.sec || 0); });
     const log = {}; Object.entries(store.streakLog || {}).forEach(([k, v]) => { log[fromNum(k)] = v; });
     [pomo, read, log].forEach(o => Object.keys(o).forEach(k => { all[k] = Math.max(all[k] || 0, o[k]); }));
     return all;
